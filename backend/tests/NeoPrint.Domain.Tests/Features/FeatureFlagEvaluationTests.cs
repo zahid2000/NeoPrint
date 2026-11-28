@@ -163,9 +163,9 @@ public sealed class FeatureFlagEvaluationTests
     }
 
     [Fact]
-    public void Only_the_office_editor_the_camera_and_the_personal_qr_are_seeded_off()
+    public void Only_the_office_editor_and_the_camera_are_seeded_off()
     {
-        FeatureFlag.OffByDefault.Should().BeEquivalentTo(["office_editor", "kiosk_camera", "user_qr_print"]);
+        FeatureFlag.OffByDefault.Should().BeEquivalentTo(["office_editor", "kiosk_camera"]);
         FeatureFlag.OffByDefault.Should().OnlyContain(key => FeatureFlag.MvpFlags.Any(flag => flag.Key == key));
     }
 }
