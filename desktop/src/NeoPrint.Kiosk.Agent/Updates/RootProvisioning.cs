@@ -17,6 +17,9 @@ namespace NeoPrint.Kiosk.Agent.Updates;
 /// </summary>
 public static class RootProvisioning
 {
+    /// <summary>The agent's own code for "sudo would not run the helper" (T-500): never the helper's.</summary>
+    public const int NotAllowed = 77;
+
     /// <summary><c>provisioning install &lt;package&gt; &lt;manifest&gt; &lt;signature&gt; [script args]</c> or <c>provisioning reapply [script args]</c>.</summary>
     /// <returns>The process exit code: 0 done, 2 refused, 3 failed, 64 not understood.</returns>
     public static async Task<int> RunAsync(string[] args, UpdatePaths paths, string agentVersion, CancellationToken cancellationToken)

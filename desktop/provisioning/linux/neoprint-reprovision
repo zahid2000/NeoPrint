@@ -10,13 +10,25 @@
 #
 #   sudo -n /usr/local/lib/neoprint/neoprint-reprovision install <package> <manifest> <signature>
 #   sudo -n /usr/local/lib/neoprint/neoprint-reprovision reapply
+#
+# Since T-500 through systemd-run, so that it runs outside the agent's
+# sandbox (ProtectSystem=strict would leave it nothing to write), with the
+# package the agent staged at fixed names - the sudo rules name exact commands:
+#   sudo -n /usr/bin/systemd-run --wait --pipe --quiet --collect /usr/local/lib/neoprint/neoprint-reprovision staged
+#   sudo -n /usr/bin/systemd-run --wait --pipe --quiet --collect /usr/local/lib/neoprint/neoprint-reprovision reapply
 # ---------------------------------------------------------------------------
 set -euo pipefail
 
+# Where the agent stages a provisioning package (UpdatePaths.Incoming).
+incoming=/var/lib/neoprint/agent/incoming
+
 case "${1:-}" in
+    staged)
+        [ $# -eq 1 ] || { echo "staged" >&2; exit 64; }
+        set -- install "$incoming/provisioning-package" "$incoming/provisioning-manifest.json" "$incoming/provisioning-manifest.json.sig" ;;
     install) [ $# -eq 4 ] || { echo "install <package> <manifest> <signature>" >&2; exit 64; } ;;
     reapply) [ $# -eq 1 ] || { echo "reapply" >&2; exit 64; } ;;
-    *) echo "install <package> <manifest> <signature> | reapply" >&2; exit 64 ;;
+    *) echo "staged | install <package> <manifest> <signature> | reapply" >&2; exit 64 ;;
 esac
 
 exec /usr/local/lib/neoprint/agent/NeoPrint.Kiosk.Agent provisioning "$@" --repair

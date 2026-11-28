@@ -139,7 +139,13 @@ public sealed partial class PowerPermissionTests
             "$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop neoprint-kiosk.service",
             "$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start neoprint-kiosk.service",
             "$SERVICE_USER ALL=(root) NOPASSWD: $LIB_ROOT/neoprint-reprovision",
+            "$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemd-run --wait --pipe --quiet --collect $LIB_ROOT/neoprint-reprovision staged",
+            "$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemd-run --wait --pipe --quiet --collect $LIB_ROOT/neoprint-reprovision reapply",
         ]);
+
+        // The agent asks for exactly that (T-500): outside its own sandbox.
+        new NeoPrint.Kiosk.Agent.AgentOptions().ProvisioningHelper
+            .Should().Be("sudo -n /usr/bin/systemd-run --wait --pipe --quiet --collect /usr/local/lib/neoprint/neoprint-reprovision");
 
         // Nothing the agent can write is run as root: not the scripts under
         // /opt/neoprint, and the helper passes the scripts nothing but --repair.
@@ -147,6 +153,13 @@ public sealed partial class PowerPermissionTests
         var helper = File.ReadAllText(Path.Combine(Desktop, "provisioning", "linux", "neoprint-reprovision"));
         helper.Should().Contain("exec /usr/local/lib/neoprint/agent/NeoPrint.Kiosk.Agent provisioning \"$@\" --repair");
         helper.Should().Contain("install) [ $# -eq 4 ]").And.Contain("reapply) [ $# -eq 1 ]");
+
+        // "staged" takes the package from the names the agent copies it to (T-500).
+        helper.Should().Contain("incoming=/var/lib/neoprint/agent/incoming");
+        foreach (var name in NeoPrint.Kiosk.Agent.Updates.ProvisioningRunner.StagedNames)
+        {
+            helper.Should().Contain($"\"$incoming/{name}\"");
+        }
 
         var script = File.ReadAllText(Path.Combine(Desktop, "provisioning", "linux", "provision.sh"));
         script.Should().Contain("install -d -o root -g root -m 755 \"$INSTALL_ROOT/provisioning\"", "the provisioning scripts stay root's");

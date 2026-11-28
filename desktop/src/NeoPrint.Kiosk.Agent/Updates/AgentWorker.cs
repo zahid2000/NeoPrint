@@ -55,8 +55,28 @@ public sealed class ProvisioningRunner(
 {
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(25);
 
+    /// <summary>The names the helper's "staged" takes the package from (desktop/provisioning/linux/neoprint-reprovision).</summary>
+    public static readonly string[] StagedNames = ["provisioning-package", "provisioning-manifest.json", "provisioning-manifest.json.sig"];
+
     public Task<int> InstallAsync(string package, string manifestPath, string signaturePath, CancellationToken cancellationToken)
-        => RunAsync(["install", package, manifestPath, signaturePath], cancellationToken);
+    {
+        if (string.IsNullOrWhiteSpace(options.Value.ProvisioningHelper))
+        {
+            return RunAsync(["install", package, manifestPath, signaturePath], cancellationToken);
+        }
+
+        // The sudo rule is an exact command (T-500): the package goes where the
+        // helper's "staged" looks - the agent's own folder, root reads it and
+        // checks the signature itself.
+        Directory.CreateDirectory(paths.Incoming);
+        string[] sources = [package, manifestPath, signaturePath];
+        for (var i = 0; i < sources.Length; i++)
+        {
+            File.Copy(sources[i], Path.Combine(paths.Incoming, StagedNames[i]), overwrite: true);
+        }
+
+        return RunAsync(["staged"], cancellationToken);
+    }
 
     public Task<int> ReapplyAsync(CancellationToken cancellationToken) => RunAsync(["reapply"], cancellationToken);
 
@@ -99,7 +119,15 @@ public sealed class ProvisioningRunner(
 
         if (process.ExitCode != 0)
         {
-            logger.LogError("The provisioning helper ended with {Code}: {Errors}", process.ExitCode, (await errors.ConfigureAwait(false)).Trim());
+            var said = (await errors.ConfigureAwait(false)).Trim();
+            logger.LogError("The provisioning helper ended with {Code}: {Errors}", process.ExitCode, said);
+
+            // sudo itself said no (T-500): this machine's sudo rules predate the
+            // one for systemd-run - only a technician's provision.sh brings it.
+            if (said.StartsWith("sudo:", StringComparison.Ordinal))
+            {
+                return RootProvisioning.NotAllowed;
+            }
         }
 
         return process.ExitCode;

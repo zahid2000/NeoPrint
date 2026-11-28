@@ -146,7 +146,7 @@ check "$(on "$machine" 'command -v ffmpeg >/dev/null && ffmpeg -hide_banner -enc
 check "$(is "$(on "$machine" 'stat -c %U:%G:%a /var/lib/neoprint/updates/downloads /var/lib/neoprint/updates/requests /var/lib/neoprint/updates/health | sort -u')" kiosk:neoprint:2770)" "the UI's update folders are the kiosk account's, the agent's by the group (T-368)"
 check "$(is "$(on "$machine" 'stat -c %U:%a /var/lib/neoprint/device/enrollment-token')" kiosk:600)" "the enrollment token is the kiosk account's, read by nobody else"
 check "$(is "$(on "$machine" 'readlink /opt/neoprint/app/current')" "versions/$version")" "the kiosk from the stick is the current version"
-check "$(is "$(on "$machine" 'cat /var/lib/neoprint/state/provisioning-version')" 0.9.0)" "the provisioning version is written"
+check "$(is "$(on "$machine" 'cat /var/lib/neoprint/state/provisioning-version')" 0.9.1)" "the provisioning version is written"
 check "$(on "$machine" 'visudo -c >/dev/null && echo ok')" "the sudo rules pass their check"
 check "$(on "$machine" 'test "$(stat -c %U:%a /usr/local/lib/neoprint/neoprint-sleep)" = root:755 && grep -q "^kiosk ALL=(root) NOPASSWD: /usr/local/lib/neoprint/neoprint-sleep$" /etc/sudoers.d/neoprint && echo ok')" "the night's sleep helper is root's and the kiosk may run it (T-448)"
 check "$(is "$(on "$machine" 'systemctl is-enabled sleep.target suspend.target hibernate.target 2>/dev/null | sort -u')" masked)" "nothing but the night sleep can put the machine to sleep (T-449)"
@@ -185,6 +185,19 @@ second="$(provision stick 2>&1)" && code=0 || code=$?
 check "$(is "$code" 0)" "it finishes again (exit $code)"
 check "$(is "$(on "$machine" "$sums")" "$before")" "and nothing it wrote has changed"
 check "$(is "$(on "$machine" 'grep -c "uid-owner neoprint-convert" /etc/ufw/before.rules')" 1)" "the converter rule is still there once"
+
+echo "== the agent's repair, from inside the agent's sandbox (T-500)"
+# As the agent is: the neoprint account under ProtectSystem=strict. sudo alone
+# would leave the helper in that sandbox, with nothing it may write; through
+# systemd-run it runs outside, and the repair keeps the backend address.
+dropin=/etc/systemd/system/neoprint-kiosk.service.d/10-environment.conf
+repair="$(on "$machine" 'systemd-run --wait --pipe --quiet --collect -p User=neoprint -p ProtectSystem=strict -p ReadWritePaths=/var/lib/neoprint -p ReadWritePaths=/var/log/neoprint -p NoNewPrivileges=no sudo -n /usr/bin/systemd-run --wait --pipe --quiet --collect /usr/local/lib/neoprint/neoprint-reprovision reapply' 2>&1)" && code=0 || code=$?
+echo "$repair" | grep -E "step 13/13|ERROR|what to do|backend address" || true
+check "$(is "$code" 0)" "the agent's reapply runs the scripts outside its sandbox (exit $code)"
+check "$(echo "$repair" | grep -q "repair: 1" && echo ok)" "as a repair"
+check "$(on "$machine" "grep -qx 'Environment=NEOPRINT_KIOSK_Kiosk__ApiBaseUrl=http://neoprint.invalid' $dropin && echo ok")" "and the kiosk keeps its backend address"
+inside="$(on "$machine" 'systemd-run --wait --pipe --quiet --collect -p User=neoprint -p ProtectSystem=strict -p ReadWritePaths=/var/lib/neoprint -p NoNewPrivileges=no sudo -n /usr/local/lib/neoprint/neoprint-reprovision reapply' 2>&1)" && code=0 || code=$?
+check "$([ "$code" -ne 0 ] && echo ok)" "sudo alone, inside the sandbox, could not (exit $code) - why T-500 goes through systemd-run"
 
 echo "== a step that fails"
 on "$machine" 'echo "# changed by hand" >>/etc/systemd/system/neoprint-agent.service'

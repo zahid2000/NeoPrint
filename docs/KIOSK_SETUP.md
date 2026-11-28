@@ -459,3 +459,22 @@ sudo reboot
 ```
 
 Klon ilk açılışda öz `machine-id`-sini və cihaz açarını yaradır (`neoprint-firstboot`), ayrıca kiosk kimi aktivləşir.
+
+
+### 11.8. Köhnə kiosku bir dəfə yeni provisioning-ə keçirmək (T-500)
+
+Provisioning 0.9.1-dən əvvəl qurulmuş kiosk provisioning yeniləməsini paneldən ala bilmir. Panel bunu belə deyir:
+"Bu kioskda quraşdırma skriptləri uzaqdan yenilənə bilmir…". Bu iş hər kioskda **bir dəfə** edilir, sonrakı yeniləmələr özü gəlir.
+
+1. Buraxılış qovluğundan `neoprint-kiosk-provisioning-<versiya>-linux-x64-<dəst>.tar.gz` faylını flaşa yazın.
+2. Kioskda servis girişini açın (§10), terminalda flaşın yerini tapın (`lsblk` və ya fayl menecerində) və yazın:
+
+   ```bash
+   mkdir -p /tmp/np && tar -xzf <flaş>/neoprint-kiosk-provisioning-*.tar.gz -C /tmp/np
+   sudo bash /tmp/np/provision.sh
+   ```
+
+   `--api-url` və açar lazım deyil: kiosk əvvəlki server ünvanını saxlayır, artıq aktivdir.
+3. Uğurlu son: **`provisioning finished: 13 of 13 steps`**. Kiosk ekranına qayıdın. Yenidən başlatmaq lazım deyil.
+
+Bu qaçış root-un Agent nüsxəsini də yeniləyir. `--repair` bunu etmir, ona görə burada istifadə olunmur.

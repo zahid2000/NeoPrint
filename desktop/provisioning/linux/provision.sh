@@ -35,7 +35,7 @@
 # ---------------------------------------------------------------------------
 set -Eeuo pipefail
 
-PROVISIONING_VERSION="0.9.0"
+PROVISIONING_VERSION="0.9.1"
 
 API_URL=""
 ENROLLMENT_TOKEN=""
@@ -502,6 +502,12 @@ $SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart neoprint-agent
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl stop neoprint-kiosk.service
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start neoprint-kiosk.service
 $SERVICE_USER ALL=(root) NOPASSWD: $LIB_ROOT/neoprint-reprovision
+# ...started by systemd outside the agent's sandbox (T-500): the agent's
+# ProtectSystem=strict reaches whatever sudo runs, and the helper could write
+# nothing. Two exact commands: the package the agent staged, or the current
+# scripts again.
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemd-run --wait --pipe --quiet --collect $LIB_ROOT/neoprint-reprovision staged
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemd-run --wait --pipe --quiet --collect $LIB_ROOT/neoprint-reprovision reapply
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/sbin/lpadmin
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/sbin/cupsenable
 
@@ -727,6 +733,17 @@ done
 # The environment's settings: not the kiosk's identity, so a drop-in rather
 # than part of the package.
 install -d -m 755 /etc/systemd/system/neoprint-kiosk.service.d
+
+# A repair the agent asks for (T-500) is given no --api-url: the address the
+# machine was set up with stays. Without it the kiosk fell back to the
+# production address built into it - a test kiosk would have left its server.
+if [ -z "$API_URL" ]; then
+    for dropin in /etc/systemd/system/neoprint-kiosk.service.d/10-environment.conf /etc/systemd/system/neoprint-kiosk.service.d/10-api-url.conf; do
+        [ -f "$dropin" ] || continue
+        API_URL="$(sed -n 's/^Environment=NEOPRINT_KIOSK_Kiosk__ApiBaseUrl=//p' "$dropin" | tail -1)"
+        [ -z "$API_URL" ] || { log "the backend address stays $API_URL"; break; }
+    done
+fi
 {
     echo "[Service]"
     echo "Environment=NEOPRINT_KIOSK_Kiosk__ConverterUser=$CONVERT_USER"

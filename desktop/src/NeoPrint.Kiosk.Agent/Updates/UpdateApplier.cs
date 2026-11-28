@@ -433,9 +433,12 @@ public sealed partial class UpdateApplier
         }
 
         var code = await _provisioning.ReapplyAsync(cancellationToken).ConfigureAwait(false);
-        return code == 0
-            ? Answer(request, AgentOutcome.Succeeded, UpdateComponents.Provisioning, current, current, null)
-            : Answer(request, AgentOutcome.Failed, UpdateComponents.Provisioning, current, current, "updates.provisioningFailed");
+        return code switch
+        {
+            0 => Answer(request, AgentOutcome.Succeeded, UpdateComponents.Provisioning, current, current, null),
+            RootProvisioning.NotAllowed => Answer(request, AgentOutcome.Failed, UpdateComponents.Provisioning, current, current, "updates.provisioningNeedsTechnician"),
+            _ => Answer(request, AgentOutcome.Failed, UpdateComponents.Provisioning, current, current, "updates.provisioningFailed"),
+        };
     }
 
     private AgentResult? RestartAgent(AgentRequest request)
@@ -575,9 +578,12 @@ public sealed partial class UpdateApplier
             _logger.LogError("Provisioning {Version} ended with {Code}.", version, code);
             // The agent checked the signature already; what the root helper
             // refuses is its own check (T-498), the reason in the agent's log.
-            return code == 2
-                ? Answer(request, AgentOutcome.Refused, UpdateComponents.Provisioning, version, from, "updates.provisioningRefused")
-                : Answer(request, AgentOutcome.Failed, UpdateComponents.Provisioning, version, from, "updates.provisioningFailed");
+            return code switch
+            {
+                2 => Answer(request, AgentOutcome.Refused, UpdateComponents.Provisioning, version, from, "updates.provisioningRefused"),
+                RootProvisioning.NotAllowed => Answer(request, AgentOutcome.Failed, UpdateComponents.Provisioning, version, from, "updates.provisioningNeedsTechnician"),
+                _ => Answer(request, AgentOutcome.Failed, UpdateComponents.Provisioning, version, from, "updates.provisioningFailed"),
+            };
         }
         finally
         {

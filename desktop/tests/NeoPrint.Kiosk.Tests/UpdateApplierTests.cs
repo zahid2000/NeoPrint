@@ -342,6 +342,12 @@ public sealed class UpdateApplierTests : IDisposable
         var refused = await agent.ProcessAsync(Request(Package("1.2.0", component: ReleaseComponent.Provisioning)), CancellationToken.None);
         refused!.Outcome.Should().Be(AgentOutcome.Refused);
         refused.MessageKey.Should().Be("updates.provisioningRefused");
+
+        // sudo would not run the helper (T-500): the sudo rules predate systemd-run; a technician is needed.
+        _provisioning.ExitCode = RootProvisioning.NotAllowed;
+        var notAllowed = await agent.ProcessAsync(Request(Package("1.3.0", component: ReleaseComponent.Provisioning)), CancellationToken.None);
+        notAllowed!.Outcome.Should().Be(AgentOutcome.Failed);
+        notAllowed.MessageKey.Should().Be("updates.provisioningNeedsTechnician");
         _ui.Calls.Should().BeEmpty("provisioning does not stop the UI");
 
         // Reapplied: the helper runs what is current.

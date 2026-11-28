@@ -53,7 +53,15 @@ public sealed class AgentOptions
     /// (<c>RootProvisioning</c>); empty means this agent does it itself - only
     /// where it runs as root, as in the container kiosk.
     /// </summary>
-    public string ProvisioningHelper { get; set; } = "sudo -n /usr/local/lib/neoprint/neoprint-reprovision";
+    /// <remarks>
+    /// Through systemd-run (T-500): a process sudo starts stays in the agent's
+    /// sandbox (<c>ProtectSystem=strict</c>), where the helper could write
+    /// nothing - not the provisioning versions, not /etc. systemd-run starts
+    /// it as a service of its own, outside, waits, and passes its output and
+    /// exit code back. The sudo rules name exact commands, so the package is
+    /// staged at fixed names and the helper is asked for "staged" or "reapply".
+    /// </remarks>
+    public string ProvisioningHelper { get; set; } = "sudo -n /usr/bin/systemd-run --wait --pipe --quiet --collect /usr/local/lib/neoprint/neoprint-reprovision";
 
     /// <summary>What the scripts are run with: <c>--repair</c>, or <c>--dry-run</c> where they must change nothing.</summary>
     public string ProvisioningScriptArgs { get; set; } = "--repair";

@@ -905,6 +905,7 @@
   "updates.notSupportedHere": "This kind of update is not supported on this kiosk's platform yet.",
   "updates.provisioningFailed": "The provisioning script ended with an error.",
   "updates.provisioningRefused": "The kiosk's root helper refused the provisioning package; it was not installed. The reason is in the agent's log.",
+  "updates.provisioningNeedsTechnician": "The provisioning scripts cannot be updated remotely on this kiosk: its sudo rules are older. A technician runs provision.sh on it once (KIOSK_SETUP.md); later updates then arrive by themselves.",
   "updates.agentStartFailed": "The new agent could not start; the previous agent was restored.",
   "updates.alreadyRunning": "This version is installed already.",
   "updates.nothingToRollBack": "The kiosk keeps no earlier version to go back to.",

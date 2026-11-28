@@ -905,6 +905,7 @@
   "updates.notSupportedHere": "Bu yeniləmə bu kioskun platformasında hələ dəstəklənmir.",
   "updates.provisioningFailed": "Quraşdırma skripti xəta ilə bitdi.",
   "updates.provisioningRefused": "Kioskun sistem köməkçisi quraşdırma skriptlərinin paketini qəbul etmədi və paket quraşdırılmadı. Səbəbi Agent jurnalındadır.",
+  "updates.provisioningNeedsTechnician": "Bu kioskda quraşdırma skriptləri uzaqdan yenilənə bilmir: kioskun sudo qaydaları köhnədir. Texniki işçi provision.sh-ı bir dəfə əl ilə işlətməlidir (KIOSK_SETUP.md); sonra yeniləmələr özü gəlir.",
   "updates.agentStartFailed": "Yeni Agent başlaya bilmədi; əvvəlki Agent bərpa olundu.",
   "updates.alreadyRunning": "Bu versiya artıq quraşdırılıb.",
   "updates.nothingToRollBack": "Kioskda qaytarılacaq əvvəlki versiya yoxdur.",
