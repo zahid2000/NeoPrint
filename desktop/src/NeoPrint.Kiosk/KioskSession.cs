@@ -270,13 +270,15 @@ public sealed class KioskSession
 
             // The camera (T-482): records while the configuration has a camera
             // section, keeps what Activity mode keeps; the header says so while it does.
+            var cameraDirectory = _services.GetRequiredService<IAppPaths>().CameraDirectory;
             var camera = new CameraRecorder(
-                new CameraVault(_services.GetRequiredService<IAppPaths>().CameraDirectory, _services.GetRequiredService<IClock>(), _logger),
+                new CameraVault(cameraDirectory, _services.GetRequiredService<IClock>(), _logger),
                 _services.GetRequiredService<ICameraHost>(),
                 () => runtime.Configuration?.Camera,
                 () => !updateHost.IsIdle,
                 _services.GetRequiredService<IClock>(),
-                _logger);
+                _logger,
+                askDirectory: FfmpegSetup.WantedDirectory(cameraDirectory));
             Action<bool> recordingChanged = recording => Dispatcher.UIThread.Post(() => _model.CameraRecording = recording);
             camera.RecordingChanged += recordingChanged;
             unsubscribe.Add(() =>

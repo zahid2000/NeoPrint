@@ -47,7 +47,9 @@ public sealed class FfmpegInstallerTests : IDisposable
     private string Camera => Path.Combine(_root, "ProgramData", "NeoPrint", "camera");
 
     private FfmpegPin Pin(byte[]? expected = null)
-        => new(new Uri("https://example.test/ffmpeg.zip"), Convert.ToHexStringLower(SHA256.HashData(expected ?? _zip)), (expected ?? _zip).Length);
+        => new(new Uri("https://example.test/ffmpeg.zip"), Convert.ToHexStringLower(SHA256.HashData(expected ?? _zip)), (expected ?? _zip).Length, "ffmpeg.exe");
+
+    private string Executable => FfmpegSetup.Executable(Install, "ffmpeg.exe");
 
     private FfmpegInstaller Installer(FfmpegPin pin, byte[]? served = null) => new(
         Install,
@@ -79,7 +81,7 @@ public sealed class FfmpegInstallerTests : IDisposable
 
         (await installer.StepAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
 
-        File.ReadAllText(FfmpegSetup.Executable(Install)).Should().Be("MZ fake ffmpeg");
+        File.ReadAllText(Executable).Should().Be("MZ fake ffmpeg");
         File.Exists(Path.Combine(Camera, FfmpegSetup.WantedFile)).Should().BeFalse();
         Directory.GetFileSystemEntries(Install).Select(Path.GetFileName).Should().Equal("ffmpeg");
 
@@ -100,7 +102,7 @@ public sealed class FfmpegInstallerTests : IDisposable
 
         (await installer.StepAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
 
-        File.Exists(FfmpegSetup.Executable(Install)).Should().BeFalse();
+        File.Exists(Executable).Should().BeFalse();
         Directory.GetFileSystemEntries(Install).Should().BeEmpty("nothing is left behind");
 
         _clock.Now += TimeSpan.FromMinutes(30);
@@ -119,11 +121,45 @@ public sealed class FfmpegInstallerTests : IDisposable
         var installer = Installer(Pin(), served: [.. _zip, .. new byte[100]]);
 
         (await installer.StepAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
-        File.Exists(FfmpegSetup.Executable(Install)).Should().BeFalse();
+        File.Exists(Executable).Should().BeFalse();
 
         _clock.Now += FfmpegInstaller.AfterFailure;
         await installer.StepAsync(TestContext.Current.CancellationToken);
         _downloads.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task The_pinned_linux_build_is_unpacked_with_tar_and_runs()
+    {
+        // The real archive (T-499), when given: NEOPRINT_FFMPEG_LINUX_ARCHIVE on a Linux machine.
+        var path = Environment.GetEnvironmentVariable("NEOPRINT_FFMPEG_LINUX_ARCHIVE");
+        if (OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            Assert.Skip("NEOPRINT_FFMPEG_LINUX_ARCHIVE is not set to the pinned Linux build, or this is not Linux.");
+        }
+
+        Ask();
+        var installer = new FfmpegInstaller(
+            Install,
+            Camera,
+            FfmpegPin.Linux,
+            async (address, target, ct) =>
+            {
+                address.Should().Be(FfmpegPin.Linux.Address);
+                await using var file = File.OpenRead(path);
+                await file.CopyToAsync(target, ct);
+            },
+            _clock,
+            NullLogger.Instance);
+
+        (await installer.StepAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
+        installer.ExecutablePath.Should().Be(FfmpegSetup.Executable(Install));
+
+        var host = new SystemCameraHost(new KioskSettings { FfmpegPath = installer.ExecutablePath });
+        var devices = await host.AskAsync(installer.ExecutablePath, ["-hide_banner", "-devices"], TestContext.Current.CancellationToken);
+        devices.Should().Contain("video4linux2", "the camera is read through V4L2");
+        FfmpegOutput.PickEncoder(await host.AskAsync(installer.ExecutablePath, ["-hide_banner", "-encoders"], TestContext.Current.CancellationToken))
+            .Should().Be("libopenh264");
     }
 
     [Fact]

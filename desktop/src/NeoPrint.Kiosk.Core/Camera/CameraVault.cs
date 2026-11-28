@@ -86,6 +86,13 @@ public sealed class CameraVault
 
     public void Prepare()
     {
+        // Provisioning makes it (700, the kiosk account's); a kiosk set up
+        // before the camera has none, and its plain minute is nobody else's (T-499).
+        if (!OperatingSystem.IsWindows() && !Directory.Exists(Root))
+        {
+            Directory.CreateDirectory(Root, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
         Directory.CreateDirectory(WritingDirectory);
         Directory.CreateDirectory(SealedDirectory);
         Directory.CreateDirectory(SentDirectory);

@@ -69,6 +69,13 @@ public sealed class SystemCameraHost : ICameraHost
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(folder => Path.Combine(folder.Trim('"'), name)));
 
+        // Where the agent puts it on Linux when the system has none (T-499):
+        // after the system's own, which provisioning installs with apt.
+        if (!OperatingSystem.IsWindows())
+        {
+            candidates.Add(FfmpegSetup.Executable(FfmpegSetup.AgentInstallRoot(), name));
+        }
+
         return candidates.FirstOrDefault(File.Exists);
     }
 

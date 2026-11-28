@@ -67,6 +67,7 @@ public sealed class CameraRecorder
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly ActivityLog _activity = new();
     private readonly bool _askForFfmpeg;
+    private readonly string _askDirectory;
 
     private IRecorderProcess? _process;
     private KioskCameraSettings? _running;
@@ -81,7 +82,8 @@ public sealed class CameraRecorder
     private CameraStatus _status = CameraStatus.Off;
 
     /// <param name="settings">The configuration's camera section; null while the camera is turned off.</param>
-    /// <param name="askForFfmpeg">Whether a missing FFmpeg is asked of the agent (T-496); on Windows by default.</param>
+    /// <param name="askForFfmpeg">Whether a missing FFmpeg is asked of the agent (T-496, T-499); yes by default.</param>
+    /// <param name="askDirectory">Where the ask is left for the agent (<see cref="FfmpegSetup.WantedDirectory"/>); the vault's folder by default.</param>
     /// <param name="busy">Whether somebody is at the kiosk or it is printing: what <c>Activity</c> mode keeps.</param>
     public CameraRecorder(
         CameraVault vault,
@@ -91,9 +93,12 @@ public sealed class CameraRecorder
         IClock clock,
         ILogger logger,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
-        bool? askForFfmpeg = null)
+        bool? askForFfmpeg = null,
+        string? askDirectory = null)
     {
-        _askForFfmpeg = askForFfmpeg ?? OperatingSystem.IsWindows();
+        ArgumentNullException.ThrowIfNull(vault);
+        _askForFfmpeg = askForFfmpeg ?? true;
+        _askDirectory = askDirectory ?? vault.Root;
         _vault = vault;
         _host = host;
         _settings = settings;
@@ -229,11 +234,11 @@ public sealed class CameraRecorder
         {
             _error = CameraError.NoRecorder;
 
-            // On Windows the agent installs it (T-496); the kiosk application
-            // may not write to Program Files, so it only asks.
+            // The agent installs it (T-496, T-499); the kiosk application may
+            // not write where it goes, so it only asks.
             if (_askForFfmpeg)
             {
-                FfmpegSetup.Ask(_vault.Root);
+                FfmpegSetup.Ask(_askDirectory);
                 _nextStart = now + NoFfmpegRetry;
             }
             else

@@ -182,7 +182,12 @@ Windows kiosk FFmpeg zip-i olmadan quraşdırılıbsa, heç kimin kioska getməs
 - **Tərpənməz kadrlar:** Windows-dakı LGPL build-də `mpdecimate` filtri yoxdur (GPL-dir). Kiosk `ffmpeg -filters`-ə baxır: filtr yoxdursa tərpənməz kadrları `select` ilə atır (səhnə dəyişməsi; ən az 5 saniyədə bir kadr). Bu, real LGPL build-də yoxlanıb. Linux-da (GPL build) `mpdecimate` qalır.
 - **Yeni pin:** BtbN-in başqa build-inə keçmək üçün `FfmpegPin.Windows`-də ünvan, ölçü və SHA-256 dəyişdirilir və yeni Agent buraxılır. Hash `gh api repos/BtbN/FFmpeg-Builds/releases`-dəki `digest` ilə və faylı endirib `sha256sum` ilə yoxlanır.
 - **Əl ilə (ehtiyat):** `tools/kiosk-camera/install-ffmpeg.ps1` (T-495) — internetsiz kiosk üçün `-Zip` ilə.
-- **Linux:** provisioning `apt` ilə quraşdırır (`sudo apt install ffmpeg`).
+- **Linux (T-499):** provisioning 0.9.0 `apt` ilə quraşdırır. Kamera olmayan provisioning ilə (0.7.0 və s.) qurulmuş kioskda isə Agent özü quraşdırır, root və apt lazım deyil:
+  - Kiosk tətbiqi `/var/lib/neoprint/updates/ffmpeg.wanted` yazır. Bu qovluğa iki hesab da yaza bilir; kamera qovluğu isə yalnız `kiosk` hesabınındır.
+  - Agent BtbN-in statik LGPL build-ini endirir (`FfmpegPin.Linux`): `ffmpeg-n8.1.3-27-g8dca1586f4-linux64-lgpl-8.1.tar.xz`, 135 188 284 bayt, SHA-256 `a64f3171…ac3f1f3`. Hash yoxlanandan sonra sistemin `tar`-ı ilə `/var/lib/neoprint/agent/ffmpeg/`-ə açır. Bu qovluğu Agent yaza bilir, kiosk yalnız oxuyur.
+  - Kiosk FFmpeg-i əvvəl `PATH`-da (apt), sonra orada axtarır. Build-də V4L2, `libopenh264` və `select` var. Docker-də (Ubuntu) real arxivlə yoxlanıb: açılır, test şəkli yazılır, canlı kadrlar gəlir.
+  - Kamera qovluğu (`/var/lib/neoprint/camera`) yoxdursa, kiosk tətbiqi onu özü `700` ilə yaradır.
+  - Niyə provisioning ilə yox: Agent-in istədiyi provisioning onun `ProtectSystem=strict` sandbox-ında qalır və heç nə yaza bilmir (T-500).
 
 ## 5. Lokal sınaq (kamera olmadan)
 

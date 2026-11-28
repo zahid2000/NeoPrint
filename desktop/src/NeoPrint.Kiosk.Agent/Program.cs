@@ -103,7 +103,7 @@ builder.Services.AddSingleton(provider =>
 });
 builder.Services.AddHostedService<AgentWorker>();
 
-// The camera's FFmpeg on a Windows kiosk set up without it (T-496).
+// The camera's FFmpeg on a kiosk set up without it (T-496, T-499).
 builder.Services.AddHostedService<FfmpegInstallerService>();
 
 var host = builder.Build();

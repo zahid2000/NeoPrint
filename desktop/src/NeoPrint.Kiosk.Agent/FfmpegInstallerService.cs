@@ -8,11 +8,12 @@ using NeoPrint.Kiosk.Core.Updates;
 namespace NeoPrint.Kiosk.Agent;
 
 /// <summary>
-/// Installs the camera's FFmpeg on a Windows kiosk set up without it (T-496):
+/// Installs the camera's FFmpeg on a kiosk set up without it (T-496, T-499):
 /// the kiosk application asks (<see cref="FfmpegSetup.WantedFile"/>), the
-/// agent - running as LocalSystem, so it may write to Program Files -
-/// downloads the pinned build, checks it and unpacks it. Nobody has to go to
-/// the kiosk. On Linux provisioning installs it with apt.
+/// agent downloads the pinned build, checks it and unpacks it. Nobody has to
+/// go to the kiosk. Windows: as LocalSystem into Program Files. Linux: the
+/// static build into the agent's own data folder - no root, no apt; a kiosk
+/// whose provisioning has apt's FFmpeg never asks.
 /// </summary>
 /// <remarks>
 /// The one thing the agent fetches from outside the backend: a public file
@@ -31,19 +32,17 @@ public sealed class FfmpegInstallerService : BackgroundService
     {
         ArgumentNullException.ThrowIfNull(paths);
 
-        // ProgramData\NeoPrint\camera: the kiosk application's camera directory.
+        // Windows: ProgramData\NeoPrint\camera, the kiosk application's camera
+        // directory. Linux: the updates folder both accounts write.
         var data = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(paths.UpdatesRoot)) ?? paths.UpdatesRoot;
-        _installer = new FfmpegInstaller(paths.InstallRoot, Path.Combine(data, "camera"), FfmpegPin.Windows, DownloadAsync, clock, logger);
+        _installer = OperatingSystem.IsWindows()
+            ? new FfmpegInstaller(paths.InstallRoot, Path.Combine(data, "camera"), FfmpegPin.Windows, DownloadAsync, clock, logger)
+            : new FfmpegInstaller(paths.AgentRoot, paths.UpdatesRoot, FfmpegPin.Linux, DownloadAsync, clock, logger);
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         while (!stoppingToken.IsCancellationRequested)
         {
             try
