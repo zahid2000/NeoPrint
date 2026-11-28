@@ -108,6 +108,9 @@ public static class KioskFeatures
 
     /// <summary>Typing a promo code on the options screen.</summary>
     public const string PromoCodes = "promo_codes";
+
+    /// <summary>The personal QR: the home screen's "Telefon / QR" card and the scanner reading it (T-502).</summary>
+    public const string UserQrPrint = "user_qr_print";
 }
 
 /// <summary>The rates of the kiosk's profile: the live quote on the options screen (plan section 7.3, screen 5).</summary>

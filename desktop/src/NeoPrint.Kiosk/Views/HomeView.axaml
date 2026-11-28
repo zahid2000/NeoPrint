@@ -75,7 +75,7 @@
              in the order the panel set (T-441). -->
         <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="{DynamicResource Space6}"
               IsVisible="{Binding CanPrintFromFlash}">
-            <Button Grid.Column="{Binding UsbColumn}" Classes="source" Command="{Binding PrintFromUsbCommand}">
+            <Button Grid.Column="{Binding UsbColumn}" Grid.ColumnSpan="{Binding UsbColumnSpan}" Classes="source" Command="{Binding PrintFromUsbCommand}">
                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="{DynamicResource Space2}">
                     <Border Classes="icon-tile">
                         <PathIcon Data="{StaticResource IconUsb}" Width="40" Height="40" Foreground="{DynamicResource Brand500}" />
@@ -87,8 +87,9 @@
                 </Grid>
             </Button>
 
-            <!-- Done on the phone, so a card and not a button: the scanner reads it. -->
-            <Border Grid.Column="{Binding PhoneColumn}" Classes="source-info">
+            <!-- Done on the phone, so a card and not a button: the scanner reads it.
+                 The personal QR's alone: hidden while user_qr_print is off (T-502). -->
+            <Border Grid.Column="{Binding PhoneColumn}" Classes="source-info" IsVisible="{Binding ShowPhoneCard}">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space2}">
                     <Border Classes="icon-tile">
                         <PathIcon Data="{StaticResource IconPhone}" Width="40" Height="40" Foreground="{DynamicResource Brand500}" />

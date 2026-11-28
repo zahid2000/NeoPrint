@@ -92,12 +92,27 @@ public sealed class UserQrFlowTests : IDisposable
         buffer.Enter(at + TimeSpan.FromSeconds(1)).Should().BeNull();
     }
 
+    private static KioskConfiguration Configuration(Dictionary<string, bool> features) => new(
+        Guid.NewGuid(), "KSK-0042", "Metro", "Online", "az", "HP", new PrinterCapabilityFlags(true, true, true), [], null, 5, 50, 200, null,
+        new Dictionary<string, PaperStockLevel>(), features, 15, 24, DateTime.UtcNow);
+
     [Fact]
     public void Only_a_personal_qr_on_a_free_screen_opens_the_user_s_files()
     {
-        var shell = new MainWindowViewModel { Screen = KioskScreen.Home, CanPrintFromFlash = true };
+        var shell = new MainWindowViewModel { CanPrintFromFlash = true };
         var asked = new List<string>();
         shell.UserQrRequested += asked.Add;
+
+        // user_qr_print off for this kiosk (T-502): no card, and the scanner does not take a personal QR.
+        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = false }));
+        shell.Screen = KioskScreen.Home;
+        shell.ShowPhoneCard.Should().BeFalse();
+        shell.UsbColumnSpan.Should().Be(2, "the USB card takes the row");
+        shell.Scanned(Code).Should().BeFalse();
+
+        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = true }));
+        shell.Screen = KioskScreen.Home;
+        shell.ShowPhoneCard.Should().BeTrue();
 
         shell.Scanned("MOCKBANK:123456789").Should().BeFalse("a bank QR is not the kiosk's to read");
         shell.Scanned(Code).Should().BeTrue();

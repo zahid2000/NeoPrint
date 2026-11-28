@@ -63,7 +63,8 @@ public sealed class FeatureFlag : Entity
     /// Flags seeded off: the Office editor needs the Collabora container,
     /// which a server may not run (T-459); an admin turns it on once it does.
     /// The camera (T-482) records only on a kiosk that has one and where
-    /// people are told so: turned on kiosk by kiosk.
+    /// people are told so: turned on kiosk by kiosk. The personal QR (T-502)
+    /// needs a scanner the first kiosks do not have.
     /// </summary>
-    public static readonly IReadOnlySet<string> OffByDefault = new HashSet<string>(StringComparer.Ordinal) { "office_editor", "kiosk_camera" };
+    public static readonly IReadOnlySet<string> OffByDefault = new HashSet<string>(StringComparer.Ordinal) { "office_editor", "kiosk_camera", "user_qr_print" };
 }

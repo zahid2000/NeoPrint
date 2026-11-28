@@ -52,8 +52,16 @@ public sealed partial class MainWindowViewModel
     /// <summary>How the panel arranged the welcome screen (T-441), else the kiosk's own.</summary>
     private KioskScreenLayout ScreenLayout => KioskScreenLayout.Effective(_branding?.Layout);
 
+    /// <summary>
+    /// The "Telefon / QR" card is the personal QR's (T-502): shown only while
+    /// <c>user_qr_print</c> is on for this kiosk; without it the USB card takes the row.
+    /// </summary>
+    public bool ShowPhoneCard => _userQrPrint;
+
     /// <summary>The column of each way in, in the order the panel set.</summary>
-    public int UsbColumn => ScreenLayout.ColumnOf("usb");
+    public int UsbColumn => ShowPhoneCard ? ScreenLayout.ColumnOf("usb") : 0;
+
+    public int UsbColumnSpan => ShowPhoneCard ? 1 : 2;
 
     public int PhoneColumn => ScreenLayout.ColumnOf("phone");
 
@@ -73,7 +81,7 @@ public sealed partial class MainWindowViewModel
         nameof(PhoneCardTitle), nameof(PhoneCardHint), nameof(FeatureSizesTitle),
         nameof(FeatureSizesHint), nameof(FeatureColorTitle), nameof(FeatureColorHint), nameof(FeatureFastTitle),
         nameof(FeatureFastHint), nameof(FeatureSafeTitle), nameof(FeatureSafeHint), nameof(Hotline),
-        nameof(UsbColumn), nameof(PhoneColumn), nameof(HeroImageLeft), nameof(HeroArtColumn),
+        nameof(UsbColumn), nameof(UsbColumnSpan), nameof(ShowPhoneCard), nameof(PhoneColumn), nameof(HeroImageLeft), nameof(HeroArtColumn),
         nameof(FooterFeatures),
     ];
 

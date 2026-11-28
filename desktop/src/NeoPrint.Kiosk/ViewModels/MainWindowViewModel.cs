@@ -98,6 +98,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string? _kioskName;
 
+    /// <summary>The backend's <c>user_qr_print</c> for this kiosk (T-502); off until a configuration says.</summary>
+    private bool _userQrPrint;
+
     [ObservableProperty]
     private string? _kioskCode;
 
@@ -491,7 +494,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         // Any read shows the scanner works, whatever was on the code.
         LastScanAt = DateTime.UtcNow;
 
-        if (!line.StartsWith("NPU:", StringComparison.Ordinal) || !CanPrintFromFlash || IsSafeMode || TurnsCustomersAway)
+        if (!line.StartsWith("NPU:", StringComparison.Ordinal) || !_userQrPrint || !CanPrintFromFlash || IsSafeMode || TurnsCustomersAway)
         {
             return false;
         }
@@ -859,6 +862,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         // The panel's words for the welcome screen and footer (T-387): every text bound to them again.
         _branding = configuration.Branding;
+        _userQrPrint = configuration.IsOn(KioskFeatures.UserQrPrint);
         foreach (var name in BrandedProperties)
         {
             OnPropertyChanged(name);
