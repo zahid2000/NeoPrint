@@ -85,6 +85,8 @@ public sealed class PermissionMatrixTests
         // The newest published production release for a provisioning script with no identity yet,
         // limited per address; the script checks the signature with its own keys (T-327).
         "GET api/releases/latest/{component}/{platform}", "GET api/releases/{component}/{platform}/{version}/{file}",
+        // The phone upload page (T-504): the one-off key from the kiosk's QR is the check, limited per address.
+        "GET api/phone-uploads/{token}", "POST api/phone-uploads/{token}/files", "DELETE api/phone-uploads/{token}/files/{fileId:guid}", "POST api/phone-uploads/{token}/send",
         // Development only ([DevelopmentOnly]: 404 everywhere else).
         "POST api/dev/storage/orphan", "POST api/dev/payments/{id:guid}/simulate-success", "POST api/dev/payments/{id:guid}/simulate-fail",
         "POST api/dev/mock-bank/create-fails", "POST api/dev/mock-bank/refunds-fail", "POST api/dev/mock-card/outcome",
