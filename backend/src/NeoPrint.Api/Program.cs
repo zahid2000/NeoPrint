@@ -334,6 +334,18 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromHours(1),
             }));
 
+    // The phone upload page (T-504): nobody signs in; a key is 128 bits, and
+    // this keeps one address from trying many or filling the store.
+    options.AddPolicy("phone-upload", context => rateLimits.Disabled
+        ? RateLimitPartition.GetNoLimiter("all")
+        : RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 120,
+                Window = TimeSpan.FromMinutes(10),
+            }));
+
     // The anonymous newest release (T-327): a package is large, and nobody signs in to fetch it.
     options.AddPolicy("release-download", context => rateLimits.Disabled
         ? RateLimitPartition.GetNoLimiter("all")
@@ -559,6 +571,12 @@ await using (var scope = app.Services.CreateAsyncScope())
         NeoPrint.Infrastructure.Kiosks.KioskLogJobs.PurgeJobId,
         jobs => jobs.PurgeAsync(CancellationToken.None),
         NeoPrint.Infrastructure.Kiosks.KioskLogJobs.Daily);
+
+    // Phone uploads past their time: closed, their files deleted (T-504).
+    recurring.AddOrUpdate<NeoPrint.Infrastructure.Kiosks.PhoneUploadJobs>(
+        NeoPrint.Infrastructure.Kiosks.PhoneUploadJobs.PurgeJobId,
+        jobs => jobs.PurgeAsync(CancellationToken.None),
+        NeoPrint.Infrastructure.Kiosks.PhoneUploadJobs.EveryFiveMinutes);
 
     // Archived camera minutes past their keeping time (T-485).
     recurring.AddOrUpdate<NeoPrint.Infrastructure.Kiosks.CameraArchiveJobs>(

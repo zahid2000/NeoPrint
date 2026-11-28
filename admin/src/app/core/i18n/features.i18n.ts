@@ -46,6 +46,9 @@ export const featuresTranslations: PageTranslations = {
     'features.flag.kiosk_camera.name': 'Kiosk kamerası',
     'features.flag.kiosk_camera.description':
       'Kioskun USB kamerası görüntünü yazır və kioskun diskində şifrəli saxlayır (müddət və rejim — Parametrlər → Kiosk kamerası). Yalnız kamerası olan və "Videomüşahidə aparılır" lövhəsi asılan kiosklarda açın.',
+    'features.flag.kiosk_phone_upload.name': 'Telefondan yükləmə',
+    'features.flag.kiosk_phone_upload.description':
+      'Kiosk QR göstərir; müştəri telefonla login olmadan faylları göndərir və kioskda hər birini ayrıca ödəyib çap edir (fayl sayı — Parametrlər → Telefondan yükləmə).',
     'features.technicalKey': 'Texniki açar',
     'features.platform.Kiosk': 'Kiosk',
     'features.platform.Mobile': 'Mobil tətbiq',
@@ -91,6 +94,9 @@ export const featuresTranslations: PageTranslations = {
     'features.flag.kiosk_camera.name': 'Kiosk camera',
     'features.flag.kiosk_camera.description':
       'The kiosk USB camera records and keeps the footage encrypted on the kiosk disk (period and mode under Settings → Kiosk camera). Turn it on only at kiosks that have a camera and a "Video surveillance" sign.',
+    'features.flag.kiosk_phone_upload.name': 'Upload from phone',
+    'features.flag.kiosk_phone_upload.description':
+      'The kiosk shows a QR; the customer sends files from a phone without signing in, then pays and prints each one at the kiosk (number of files under Settings → Upload from phone).',
     'features.technicalKey': 'Technical key',
     'features.platform.Kiosk': 'Kiosk',
     'features.platform.Mobile': 'Mobile app',
@@ -136,6 +142,9 @@ export const featuresTranslations: PageTranslations = {
     'features.flag.kiosk_camera.name': 'Камера киоска',
     'features.flag.kiosk_camera.description':
       'USB-камера киоска записывает видео и хранит его зашифрованным на диске киоска (срок и режим — Настройки → Камера киоска). Включайте только на киосках с камерой и табличкой «Ведётся видеонаблюдение».',
+    'features.flag.kiosk_phone_upload.name': 'Загрузка с телефона',
+    'features.flag.kiosk_phone_upload.description':
+      'Киоск показывает QR; клиент отправляет файлы с телефона без входа и на киоске оплачивает и печатает каждый отдельно (число файлов — Настройки → Загрузка с телефона).',
     'features.technicalKey': 'Технический ключ',
     'features.platform.Kiosk': 'Киоск',
     'features.platform.Mobile': 'Мобильное приложение',

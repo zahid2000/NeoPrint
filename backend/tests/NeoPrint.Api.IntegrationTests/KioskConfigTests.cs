@@ -1001,6 +1001,76 @@ public sealed class KioskConfigTests
     }
 
     [DockerFact]
+    public async Task A_phone_sends_files_through_the_kiosk_s_qr_once_and_the_kiosk_takes_them()
+    {
+        if (Skip) { return; }
+
+        var (kiosk, _, _, _) = await ActivatedKioskAsync("phone-upload", "HP LaserJet");
+        using var _client = kiosk;
+        using var phone = _fixture.CreateApiClient();
+
+        // The kiosk shows a QR: a one-off key in a link, the limits.
+        var started = await kiosk.PostAsync("/api/kiosks/me/phone-uploads", null);
+        started.StatusCode.Should().Be(HttpStatusCode.OK, await started.Content.ReadAsStringAsync());
+        var session = await started.Content.ReadFromJsonAsync<JsonElement>();
+        var token = session.GetProperty("token").GetString()!;
+        var id = session.GetProperty("id").GetGuid();
+        session.GetProperty("url").GetString().Should().EndWith($"/u/{token}");
+        session.GetProperty("maxFiles").GetInt32().Should().Be(5);
+        token.Length.Should().BeInRange(20, 40);
+
+        // The page the QR opens: a shell and its script, served by the API itself.
+        var shell = await phone.GetAsync($"/u/{token}");
+        shell.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        (await shell.Content.ReadAsStringAsync()).Should().Contain("/u/assets/phone-upload.js");
+        (await phone.GetStringAsync("/u/assets/phone-upload.js")).Should().Contain("/api/phone-uploads/");
+
+        var page = $"/api/phone-uploads/{token}";
+        (await phone.GetFromJsonAsync<JsonElement>(page)).GetProperty("status").GetString().Should().Be("Open");
+        (await phone.GetAsync($"/api/phone-uploads/{new string('x', 22)}")).StatusCode.Should().Be(HttpStatusCode.Conflict, "an unknown key opens nothing");
+
+        async Task<HttpResponseMessage> UploadAsync(string name, byte[] bytes)
+        {
+            using var form = new MultipartFormDataContent();
+            var content = new ByteArrayContent(bytes);
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            form.Add(content, "file", name);
+            return await phone.PostAsync($"{page}/files", form);
+        }
+
+        // Only what a kiosk prints; nothing empty; nothing sent with no file.
+        (await UploadAsync("virus.exe", [1, 2, 3])).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await phone.PostAsync($"{page}/send", null)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        byte[] pdf = [.. "%PDF-1.4\n%test\n"u8.ToArray(), .. new byte[64]];
+        var first = await UploadAsync("C:\\fakepath\\hesabat.pdf", pdf);
+        first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+        var file = await first.Content.ReadFromJsonAsync<JsonElement>();
+        file.GetProperty("name").GetString().Should().Be("hesabat.pdf", "the path the browser adds is not kept");
+        var second = (await (await UploadAsync("bilet.pdf", pdf)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        (await phone.DeleteAsync($"{page}/files/{second}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await phone.GetFromJsonAsync<JsonElement>(page)).GetProperty("files").GetArrayLength().Should().Be(1);
+
+        // "Çapa göndər": the link stops working.
+        (await phone.PostAsync($"{page}/send", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await phone.GetAsync(page)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await UploadAsync("sonra.pdf", pdf)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // The kiosk takes the file, then closes: the files go.
+        var sent = await kiosk.GetFromJsonAsync<JsonElement>($"/api/kiosks/me/phone-uploads/{id}");
+        sent.GetProperty("status").GetString().Should().Be("Sent");
+        var fileId = sent.GetProperty("files")[0].GetProperty("id").GetGuid();
+        (await kiosk.GetByteArrayAsync($"/api/kiosks/me/phone-uploads/{id}/files/{fileId}")).Should().Equal(pdf);
+        (await kiosk.DeleteAsync($"/api/kiosks/me/phone-uploads/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await kiosk.GetAsync($"/api/kiosks/me/phone-uploads/{id}/files/{fileId}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // A new QR closes what an earlier one left open.
+        var older = (await (await kiosk.PostAsync("/api/kiosks/me/phone-uploads", null)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
+        (await kiosk.PostAsync("/api/kiosks/me/phone-uploads", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await phone.GetAsync($"/api/phone-uploads/{older}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    [DockerFact]
     public async Task The_panel_asks_a_kiosk_for_recorded_minutes_and_plays_them_and_watches_live_while_it_asks()
     {
         if (Skip) { return; }

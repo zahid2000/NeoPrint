@@ -144,7 +144,7 @@ public sealed class FeatureFlagEvaluationTests
     [Fact]
     public void Every_mvp_flag_is_declared_with_at_least_one_platform()
     {
-        FeatureFlag.MvpFlags.Should().HaveCount(13);
+        FeatureFlag.MvpFlags.Should().HaveCount(14, "the plan's twelve, the camera (T-482) and phone upload (T-504)");
         FeatureFlag.MvpFlags.Should().OnlyContain(flag => flag.Platforms.Length > 0);
         FeatureFlag.MvpFlags.Select(flag => flag.Key).Should().OnlyHaveUniqueItems();
     }

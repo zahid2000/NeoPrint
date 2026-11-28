@@ -57,6 +57,7 @@ public sealed class FeatureFlag : Entity
         ("data_export", "Məlumatlarımı yüklə", [FeaturePlatform.Mobile]),
         ("office_editor", "Office redaktoru (Word, Excel, PowerPoint — Collabora)", [FeaturePlatform.Kiosk, FeaturePlatform.Mobile]),
         ("kiosk_camera", "Kiosk kamerası: görüntü yazılır və kioskun diskində saxlanılır", [FeaturePlatform.Kiosk]),
+        ("kiosk_phone_upload", "Telefondan yükləmə: kiosk QR göstərir, fayllar telefondan login-siz göndərilir", [FeaturePlatform.Kiosk]),
     ];
 
     /// <summary>

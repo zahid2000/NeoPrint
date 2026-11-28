@@ -133,6 +133,8 @@ public sealed class MongoContext
 
     public MongoSet<CameraRequest> CameraRequests => Set<CameraRequest>("camera_requests");
 
+    public MongoSet<PhoneUpload> PhoneUploads => Set<PhoneUpload>("phone_uploads");
+
     public MongoSet<Domain.Releases.Release> Releases => Set<Domain.Releases.Release>("releases");
 
     public MongoSet<Domain.Releases.ReleaseRollout> ReleaseRollouts => Set<Domain.Releases.ReleaseRollout>("release_rollouts");
@@ -508,6 +510,12 @@ public sealed class MongoContext
             // A kiosk's open requests, the newest for a span, and what is due for deletion (T-483).
             (Builders<CameraRequest>.IndexKeys.Ascending(request => request.KioskId).Descending(request => request.CreatedAt), Named("ix_camera_requests_kiosk_created")),
             (Builders<CameraRequest>.IndexKeys.Ascending(request => request.ExpiresAt), Named("ix_camera_requests_expires")));
+
+        // Phone uploads (T-504): found by the key's hash, closed by time.
+        await CreateAsync(PhoneUploads,
+            (Builders<PhoneUpload>.IndexKeys.Ascending(upload => upload.TokenHash), Unique("ux_phone_uploads_token")),
+            (Builders<PhoneUpload>.IndexKeys.Ascending(upload => upload.KioskId).Ascending(upload => upload.Status), Named("ix_phone_uploads_kiosk_status")),
+            (Builders<PhoneUpload>.IndexKeys.Ascending(upload => upload.Status).Ascending(upload => upload.ExpiresAt), Named("ix_phone_uploads_status_expires")));
 
         await CreateAsync(KioskCommands,
             (Builders<KioskCommand>.IndexKeys

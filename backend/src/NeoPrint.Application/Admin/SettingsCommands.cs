@@ -116,6 +116,14 @@ public sealed class UpdateSettingsCommandValidator : IValidator<UpdateSettingsCo
                 yield return new ValidationError(key, "settings.valueRange", ("min", MinSleepIdleMinutes), ("max", MaxSleepIdleMinutes));
             }
 
+            // Phone uploads (T-504): five files by default, never past twenty.
+            if (key == SettingKeys.PhoneUploadMaxFiles
+                && int.TryParse(value, out var files)
+                && files is < Kiosks.PhoneUploadSettings.MinMaxFiles or > Kiosks.PhoneUploadSettings.MaxMaxFiles)
+            {
+                yield return new ValidationError(key, "settings.valueRange", ("min", Kiosks.PhoneUploadSettings.MinMaxFiles), ("max", Kiosks.PhoneUploadSettings.MaxMaxFiles));
+            }
+
             // The kiosk camera (T-482): two days by default, never past a month.
             if (CameraSettings.Ranges.TryGetValue(key, out var range)
                 && int.TryParse(value, out var number)

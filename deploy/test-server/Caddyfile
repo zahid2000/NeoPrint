@@ -53,6 +53,26 @@
 	}
 }
 
+# The phone upload page (T-504, docs/PHONE_UPLOAD.md): the kiosk's QR opens
+# https://upload.<host>/u/<key>. Nobody signs in here, so nothing but the
+# page and its own API is reachable on this name - not the panel, not the
+# rest of /api.
+upload.{$NEOPRINT_HOST} {
+	request_body {
+		max_size 210MB
+	}
+	@page path /u/* /api/phone-uploads/*
+	handle @page {
+		header Cache-Control "no-store"
+		header Referrer-Policy "no-referrer"
+		header X-Robots-Tag "noindex"
+		reverse_proxy api:8080
+	}
+	handle {
+		respond 404
+	}
+}
+
 # Mailpit: the registration and password-reset codes of the test accounts.
 mail.{$NEOPRINT_HOST} {
 	import test_tools_auth

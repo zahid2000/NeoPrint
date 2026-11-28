@@ -64,6 +64,10 @@ services:
     build: !reset null
     image: ${NEOPRINT_API_IMAGE:?set by deploy.sh}
     ports: !reset []
+    environment:
+      # The phone upload page the kiosk's QR opens (T-504), on its own
+      # subdomain: Caddy lets only the page and its API through there.
+      PhoneUpload__PageBaseUrl: https://upload.${NEOPRINT_HOST:?set by deploy.sh}
 
   # The same image as the API, as in development.
   converter:

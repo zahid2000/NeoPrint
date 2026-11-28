@@ -351,6 +351,8 @@ const mvpFlagKeys = [
   'txt_editor',
   'data_export',
   'office_editor',
+  'kiosk_camera',
+  'kiosk_phone_upload',
 ];
 
 describe('feature flag names', () => {

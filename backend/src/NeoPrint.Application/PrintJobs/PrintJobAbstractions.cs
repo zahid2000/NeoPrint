@@ -169,6 +169,12 @@ public interface IKioskNotifier
 
     /// <summary>Somebody watches the camera live (T-483): the kiosk sends frames while the backend says so.</summary>
     Task CameraLiveRequestedAsync(Guid kioskId, CancellationToken cancellationToken = default);
+
+    /// <summary>The phone added or removed a file (T-504): the QR screen says how many.</summary>
+    Task PhoneUploadChangedAsync(Guid kioskId, Guid uploadId, int files, CancellationToken cancellationToken = default);
+
+    /// <summary>"Çapa göndər" (T-504): the kiosk takes the files.</summary>
+    Task PhoneUploadSentAsync(Guid kioskId, Guid uploadId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>One line of the queue panel (plan section 7.2).</summary>

@@ -141,6 +141,8 @@ public static class DependencyInjection
         services.AddScoped<Application.Kiosks.ICameraArchiveStore, Kiosks.CameraArchiveStore>();
         services.AddScoped<Application.Kiosks.ICameraSegmentRepository, Kiosks.CameraSegmentRepository>();
         services.AddScoped<Application.Kiosks.ICameraRequestRepository, Kiosks.CameraRequestRepository>();
+        services.AddScoped<Application.Kiosks.IPhoneUploadRepository, Kiosks.PhoneUploadRepository>();
+        services.AddSingleton<Application.Kiosks.IPhoneUploadLinks, Kiosks.PhoneUploadLinks>();
         services.AddScoped<Application.Kiosks.ICameraLiveStore, Kiosks.RedisCameraLiveStore>();
         services.AddScoped<Kiosks.CameraArchiveJobs>();
         services.AddSingleton<Application.Releases.IReleaseKeys, Releases.ConfiguredReleaseKeys>();

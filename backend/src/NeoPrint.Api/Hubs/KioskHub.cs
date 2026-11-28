@@ -99,6 +99,12 @@ public sealed class SignalRKioskNotifier : IKioskNotifier, NeoPrint.Application.
     public Task CameraLiveRequestedAsync(Guid kioskId, CancellationToken cancellationToken = default)
         => Send(kioskId, "CameraLiveRequested", new { kioskId }, cancellationToken);
 
+    public Task PhoneUploadChangedAsync(Guid kioskId, Guid uploadId, int files, CancellationToken cancellationToken = default)
+        => Send(kioskId, "PhoneUploadChanged", new { uploadId, files }, cancellationToken);
+
+    public Task PhoneUploadSentAsync(Guid kioskId, Guid uploadId, CancellationToken cancellationToken = default)
+        => Send(kioskId, "PhoneUploadSent", new { uploadId }, cancellationToken);
+
     private Task Send(Guid kioskId, string method, object payload, CancellationToken cancellationToken)
         => _hub.Clients.Group(KioskHub.GroupFor(kioskId)).SendAsync(method, payload, cancellationToken);
 }
