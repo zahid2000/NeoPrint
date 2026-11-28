@@ -44,7 +44,6 @@ public static class KioskConfigSettings
         SettingKeys.LogsMaxUploadMb,
         SettingKeys.PaperBlockWhenInsufficient,
         SettingKeys.QueueDisplayLimit,
-        SettingKeys.PhoneUploadMaxFiles,
         SettingKeys.UpdateCheckIntervalMinutes,
         SettingKeys.UpdateHealthTimeoutMinutes,
         SettingKeys.UpdateKeepVersions,
@@ -198,12 +197,7 @@ public sealed class GetKioskConfigHandler : IRequestHandler<GetKioskConfigQuery,
             // The camera, where it is turned on (T-482).
             features.TryGetValue(CameraFlag, out var camera) && camera
                 ? await CameraAsync(kiosk, cancellationToken).ConfigureAwait(false)
-                : null,
-            // The most files on the list at once, from the phone or a stick (T-503).
-            Math.Clamp(
-                await _settings.GetIntAsync(SettingKeys.PhoneUploadMaxFiles, Kiosks.PhoneUploadSettings.DefaultMaxFiles, cancellationToken).ConfigureAwait(false),
-                Kiosks.PhoneUploadSettings.MinMaxFiles,
-                Kiosks.PhoneUploadSettings.MaxMaxFiles));
+                : null);
     }
 
     /// <summary>The flag that turns a kiosk's camera on (T-482).</summary>

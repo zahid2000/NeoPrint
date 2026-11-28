@@ -59,19 +59,6 @@ public enum FlowStage
 public sealed record DriveEntry(string Name, string Path, bool IsFolder, string Detail, string? Reason)
 {
     public bool IsSelectable => IsFolder || Reason is null;
-
-    /// <summary>A file that may go on the list (T-503).</summary>
-    public bool IsChoosable => !IsFolder && Reason is null;
-
-    /// <summary>On the list of files to print one by one (T-503).</summary>
-    public ChosenMark Chosen { get; } = new();
-}
-
-/// <summary>Whether a file on the stick is on the list (T-503): its own object, so the row updates.</summary>
-public sealed partial class ChosenMark : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
-{
-    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty]
-    private bool _isOn;
 }
 
 /// <summary>How far the customer is past a step of the order (docs/DESIGN_SYSTEM.md, step indicator).</summary>
@@ -500,11 +487,6 @@ public sealed partial class PrintFlowViewModel : ViewModelBase
         ResetOptions();
         ResetPayment();
         ResetPhone();
-        if (!_keepIncoming)
-        {
-            ResetChosen();
-        }
-
         Stage = FlowStage.Browse;
         OnPropertyChanged(string.Empty);
     }
@@ -569,7 +551,6 @@ public sealed partial class PrintFlowViewModel : ViewModelBase
 
         CurrentFolder = folder;
         Error = null;
-        MarkChosen();
         Stage = FlowStage.Browse;
         OnPropertyChanged(nameof(CanGoUp));
         OnPropertyChanged(nameof(IsFromDrive));

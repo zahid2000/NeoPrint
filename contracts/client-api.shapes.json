@@ -262,7 +262,6 @@
       "idleResetSeconds": "integer",
       "kioskId": "guid",
       "maxFileSizeMb": "integer",
-      "maxFilesAtOnce": "integer",
       "maxPages": "integer",
       "name": "string",
       "paperBlockWhenInsufficient": "bool",

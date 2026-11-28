@@ -40,5 +40,5 @@ Layihə sahibinin qərarları (2026-11-29, `docs/TASKS.md` T-502 – T-505):
 |---|---|---|
 | A | Backend: sessiya, endpoint-lər, bayraq, parametr, hub, təmizləmə | T-504 |
 | B | Yükləmə səhifəsi (statik, API verir), Caddy subdomeni | T-504 |
-| C | Kiosk: kart, QR ekranı, "Gələn fayllar" siyahısı, USB-də çoxlu seçim | T-503, T-504 |
+| C | Kiosk: kart, QR ekranı, "Gələn fayllar" siyahısı (yalnız QR; USB tək-tək qalır) | T-503, T-504 |
 | D | Skan: OpenCV.js, kənar tapma, perspektiv, PDF | T-505 |
