@@ -58,10 +58,12 @@ export class CameraApiService {
   }
 
   /** The latest live frame; 204 (no body) while none has come. */
-  liveFrame(kioskId: string): Observable<HttpResponse<Blob>> {
+  /** The latest frame; with `after` (the last frame's X-Frame-At) 204 until a newer one comes (T-501). */
+  liveFrame(kioskId: string, after?: string | null): Observable<HttpResponse<Blob>> {
     return this.http.get(`${this.path(kioskId)}/live/frame`, {
       responseType: 'blob',
       observe: 'response',
+      ...(after ? { params: { after } } : {}),
     });
   }
 

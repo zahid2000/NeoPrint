@@ -61,15 +61,19 @@ public sealed class AdminCameraController : ControllerBase
     public async Task<ActionResult<CameraLiveAnswer>> StartLive(Guid id, CancellationToken cancellationToken)
         => Ok(await _sender.Send(new StartCameraLiveCommand(AdminId, id, _currentUser.Ip), cancellationToken));
 
-    /// <summary>The latest live frame (JPEG); 204 while none has come. Asking keeps the watch alive.</summary>
+    /// <summary>
+    /// The latest live frame (JPEG); 204 while none has come, or none newer than
+    /// <paramref name="after"/> - the panel's last one, so asking often costs
+    /// no picture twice (T-501). Asking keeps the watch alive.
+    /// </summary>
     [HttpGet("live/frame")]
     [HasPermission(Permissions.CameraView)]
-    public async Task<IActionResult> Frame(Guid id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Frame(Guid id, [FromQuery] DateTimeOffset? after, CancellationToken cancellationToken)
     {
         var frame = await _sender.Send(new GetCameraLiveFrameQuery(AdminId, id), cancellationToken);
         Response.Headers.CacheControl = "no-store";
 
-        if (frame is null)
+        if (frame is null || (after is { } seen && DateTime.SpecifyKind(frame.At, DateTimeKind.Utc) <= seen.UtcDateTime))
         {
             return NoContent();
         }

@@ -32,10 +32,10 @@ public sealed class CameraViewingTests : IDisposable
         var args = FfmpegCommand.Record(new CameraDevice("Cam", "dshow", "Logitech C270"), "libopenh264", settings, "out/seg-%Y%m%dT%H%M%S.mp4");
 
         var graph = args[args.ToList().IndexOf("-filter_complex") + 1];
-        graph.Should().Contain("split=2").And.Contain("fps=2,scale=640:-2").And.Contain("mpdecimate=max=50");
+        graph.Should().Contain("split=2").And.Contain("fps=6,scale='min(1280,iw)':-2").And.Contain("mpdecimate=max=50");
 
         // The recording first, as before; then the frames, on standard output.
-        args.Should().ContainInOrder("-map", "[rec]", "-c:v", "libopenh264", "out/seg-%Y%m%dT%H%M%S.mp4", "-map", "[live]", "-c:v", "mjpeg");
+        args.Should().ContainInOrder("-map", "[rec]", "-c:v", "libopenh264", "out/seg-%Y%m%dT%H%M%S.mp4", "-map", "[live]", "-c:v", "mjpeg", "-q:v", "4");
         args.Should().EndWith(["-f", "image2pipe", "pipe:1"]);
     }
 

@@ -74,7 +74,8 @@ public sealed class JpegFrameSplitter
 /// </summary>
 public sealed class CameraLiveSender
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
+    /// <summary>How often it looks for a new frame: one goes out as soon as FFmpeg gives it (T-501).</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(50);
 
     /// <summary>A frame older than this is not sent: FFmpeg is not giving any.</summary>
     public static readonly TimeSpan Stale = TimeSpan.FromSeconds(3);

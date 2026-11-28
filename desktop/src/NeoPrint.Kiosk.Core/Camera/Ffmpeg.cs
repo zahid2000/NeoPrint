@@ -233,8 +233,8 @@ public static class FfmpegCommand
         // every few seconds, not ten a second - about a fifth of the disk.
         // At least one frame every five seconds is kept, so the time runs on.
         //
-        // The same picture also goes out small, twice a second, as JPEGs on
-        // standard output (T-483): the panel's live view. The kiosk keeps
+        // The same picture also goes out as JPEGs on standard output (T-483,
+        // T-501): the panel's live view, never wider than the camera gives. The kiosk keeps
         // only the latest in memory and sends it only while somebody watches.
         args.AddRange([
             "-filter_complex",
@@ -242,7 +242,7 @@ public static class FfmpegCommand
                 CultureInfo.InvariantCulture,
                 $"[0:v]fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,split=2[full][small];"
                 + $"[full]{StillFilter(fps, mpdecimate)},format=yuv420p[rec];"
-                + $"[small]fps={LiveFramesPerSecond},scale={LiveWidth}:-2,format=yuvj420p[live]"),
+                + $"[small]fps={LiveFramesPerSecond},scale='min({LiveWidth},iw)':-2,format=yuvj420p[live]"),
         ]);
 
         // The recording. No sound: only pictures are kept (docs/KIOSK_CAMERA.md).
@@ -278,7 +278,7 @@ public static class FfmpegCommand
         ]);
 
         // The live frames: one JPEG after another on standard output.
-        args.AddRange(["-map", "[live]", "-an", "-c:v", "mjpeg", "-q:v", "8", "-f", "image2pipe", "pipe:1"]);
+        args.AddRange(["-map", "[live]", "-an", "-c:v", "mjpeg", "-q:v", LiveQuality.ToString(CultureInfo.InvariantCulture), "-f", "image2pipe", "pipe:1"]);
 
         return args;
     }
@@ -294,11 +294,17 @@ public static class FfmpegCommand
             ? string.Create(CultureInfo.InvariantCulture, $"mpdecimate=max={fps * StillSeconds}")
             : string.Create(CultureInfo.InvariantCulture, $"select='gt(scene,0.003)+isnan(prev_selected_t)+gte(t-prev_selected_t,{StillSeconds})'");
 
-    /// <summary>The live view's frames a second (T-483).</summary>
-    public const int LiveFramesPerSecond = 2;
+    /// <summary>
+    /// The live view's frames a second (T-483; T-501: 2 froze). A slow line
+    /// sends fewer - the kiosk always sends its latest - never worse ones.
+    /// </summary>
+    public const int LiveFramesPerSecond = 6;
 
-    /// <summary>The live view's width: enough to see who is at the kiosk, tens of kilobytes a frame.</summary>
-    public const int LiveWidth = 640;
+    /// <summary>The live view's widest (T-501: 640 was too coarse to see faces).</summary>
+    public const int LiveWidth = 1280;
+
+    /// <summary>The live JPEGs' quality, FFmpeg's scale (2 best - 31 worst; T-501: 8 was blotchy).</summary>
+    public const int LiveQuality = 4;
 
     /// <summary>The longest a still picture goes without a frame, in seconds.</summary>
     public const int StillSeconds = 5;

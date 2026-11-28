@@ -1106,6 +1106,11 @@ public sealed class KioskConfigTests
             frame.Content.Headers.ContentType!.MediaType.Should().Be("image/jpeg");
             (await frame.Content.ReadAsByteArrayAsync()).Should().Equal(jpeg);
 
+            // The panel's last frame is not sent again (T-501).
+            var at = Uri.EscapeDataString(frame.Headers.GetValues("X-Frame-At").Single());
+            (await admin.GetAsync($"{camera}/live/frame?after={at}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await admin.GetAsync($"{camera}/live/frame?after={Uri.EscapeDataString("2020-01-01T00:00:00Z")}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
             // Only a JPEG reaches the panel.
             (await kiosk.PostAsync("/api/kiosks/me/camera/live", new ByteArrayContent("<svg/>"u8.ToArray())))
                 .StatusCode.Should().Be(HttpStatusCode.Conflict);

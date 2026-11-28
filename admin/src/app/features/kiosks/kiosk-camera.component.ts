@@ -17,7 +17,7 @@ import { TimePipe } from '../../shared/format.pipes';
 import { Problem, toProblem } from '../../shared/problem';
 
 /** The panel asks for the latest frame this often while watching live. */
-export const LIVE_POLL_MS = 500;
+export const LIVE_POLL_MS = 100;
 
 /** No frame for this long: the kiosk is not sending. */
 export const LIVE_SILENT_MS = 6000;
@@ -389,6 +389,8 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
   private readonly fetchAskedAt = signal<number | null>(null);
 
   private liveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The shown frame's X-Frame-At: the next ask wants a newer one. */
+  private lastFrameAt: string | null = null;
   private fetchTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
 
@@ -484,6 +486,7 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
     this.frameUrl.set(null);
     this.frameAt.set(null);
     this.frameReceived.set(null);
+    this.lastFrameAt = null;
     // The kiosk stops at its next frame; a failure here only means it stops on its own.
     this.api.stopLive(this.kioskId()).subscribe({ error: () => undefined });
   }
@@ -573,12 +576,14 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
     }
     this.now.set(Date.now());
     try {
-      const response = await firstValueFrom(this.api.liveFrame(this.kioskId()));
+      // Only a newer frame comes back (T-501): asking often costs nothing twice.
+      const response = await firstValueFrom(this.api.liveFrame(this.kioskId(), this.lastFrameAt));
       if (response.status === 200 && response.body && this.watching()) {
         const previous = this.frameUrl();
         this.frameUrl.set(URL.createObjectURL(response.body));
         this.release(previous);
         const at = response.headers.get('X-Frame-At');
+        this.lastFrameAt = at;
         this.frameAt.set(at ? new Date(at) : new Date());
         this.frameReceived.set(Date.now());
       }
