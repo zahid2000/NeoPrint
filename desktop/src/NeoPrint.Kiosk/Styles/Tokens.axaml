@@ -175,6 +175,8 @@
     <sys:Double x:Key="SideCardWidth">400</sys:Double>
     <sys:Double x:Key="PayMethodWidth">560</sys:Double>
     <sys:Double x:Key="PaymentQrSize">480</sys:Double>
+    <!-- The QR a phone reads to send files (T-504, docs/DESIGN_SYSTEM.md §5.1). -->
+    <sys:Double x:Key="PhoneUploadQrSize">440</sys:Double>
     <sys:Double x:Key="ReceiptQrSize">280</sys:Double>
     <!-- The refund card on the receipt screen sits under the order code: a smaller QR keeps it on screen (T-133). -->
     <sys:Double x:Key="RefundQrSize">200</sys:Double>

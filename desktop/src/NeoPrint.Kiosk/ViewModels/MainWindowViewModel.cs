@@ -101,6 +101,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary>The backend's <c>user_qr_print</c> for this kiosk (T-502); off until a configuration says.</summary>
     private bool _userQrPrint;
 
+    /// <summary>The backend's <c>kiosk_phone_upload</c> for this kiosk (T-504); off until a configuration says.</summary>
+    private bool _phoneUpload;
+
     [ObservableProperty]
     private string? _kioskCode;
 
@@ -475,6 +478,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     private void PrintFromUsb() => PrintFromUsbRequested?.Invoke();
+
+    /// <summary>"Telefondan yüklə" (T-504): the application shows the QR.</summary>
+    public event Action? PhoneUploadRequested;
+
+    [RelayCommand]
+    private void StartPhoneUpload() => PhoneUploadRequested?.Invoke();
 
     [RelayCommand]
     private void CancelByCode() => CancelByCodeRequested?.Invoke();
@@ -863,6 +872,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         // The panel's words for the welcome screen and footer (T-387): every text bound to them again.
         _branding = configuration.Branding;
         _userQrPrint = configuration.IsOn(KioskFeatures.UserQrPrint);
+        _phoneUpload = configuration.IsOn(KioskFeatures.PhoneUpload);
         foreach (var name in BrandedProperties)
         {
             OnPropertyChanged(name);

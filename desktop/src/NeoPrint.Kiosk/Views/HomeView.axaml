@@ -87,6 +87,20 @@
                 </Grid>
             </Button>
 
+            <!-- "Telefondan yüklə" (T-504): a button - it opens the QR the phone reads. -->
+            <Button Grid.Column="{Binding PhoneColumn}" Classes="source" Command="{Binding StartPhoneUploadCommand}"
+                    IsVisible="{Binding ShowPhoneUploadCard}">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="{DynamicResource Space2}">
+                    <Border Classes="icon-tile">
+                        <PathIcon Data="{StaticResource IconPhone}" Width="40" Height="40" Foreground="{DynamicResource Brand500}" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Text="{Binding PhoneUploadCardTitle}" Classes="h2" TextWrapping="Wrap" Margin="{DynamicResource GapAbove2}" />
+                    <TextBlock Grid.Row="2" Text="{Binding PhoneUploadCardHint}" Classes="muted" FontWeight="Normal" TextWrapping="Wrap" />
+                    <PathIcon Grid.Row="3" Data="{StaticResource IconArrowForward}" Width="32" Height="32"
+                              HorizontalAlignment="Right" Foreground="{DynamicResource Brand500}" />
+                </Grid>
+            </Button>
+
             <!-- Done on the phone, so a card and not a button: the scanner reads it.
                  The personal QR's alone: hidden while user_qr_print is off (T-502). -->
             <Border Grid.Column="{Binding PhoneColumn}" Classes="source-info" IsVisible="{Binding ShowPhoneCard}">

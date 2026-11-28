@@ -46,6 +46,12 @@ public enum FlowStage
 
     /// <summary>Screen 4a: the picture placed on the paper at a real size (plan section 2.11).</summary>
     Layout = 14,
+
+    /// <summary>The QR a phone opens to send files (T-504).</summary>
+    PhoneQr = 15,
+
+    /// <summary>The files that came, each printed on its own (T-503).</summary>
+    Incoming = 16,
 }
 
 /// <summary>A folder or a file on the flash drive.</summary>
@@ -480,6 +486,7 @@ public sealed partial class PrintFlowViewModel : ViewModelBase
         TextContent = string.Empty;
         ResetOptions();
         ResetPayment();
+        ResetPhone();
         Stage = FlowStage.Browse;
         OnPropertyChanged(string.Empty);
     }
@@ -487,6 +494,12 @@ public sealed partial class PrintFlowViewModel : ViewModelBase
     [RelayCommand]
     private void Leave()
     {
+        // An order from the list (T-503): the next file, not the home screen.
+        if (ReturnToIncomingAfterOrder())
+        {
+            return;
+        }
+
         EndVisitUnfinished();
         Reset();
         Finished?.Invoke();
@@ -754,7 +767,12 @@ public sealed partial class PrintFlowViewModel : ViewModelBase
         _document = null;
         ResetLayout();
 
-        if (CurrentFolder is not null)
+        if (HasIncoming)
+        {
+            ResetOptions();
+            BackToIncoming();
+        }
+        else if (CurrentFolder is not null)
         {
             await ShowFolderAsync(CurrentFolder).ConfigureAwait(true);
         }

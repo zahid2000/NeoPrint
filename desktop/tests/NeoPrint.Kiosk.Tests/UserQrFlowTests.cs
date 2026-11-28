@@ -104,15 +104,23 @@ public sealed class UserQrFlowTests : IDisposable
         shell.UserQrRequested += asked.Add;
 
         // user_qr_print off for this kiosk (T-502): no card, and the scanner does not take a personal QR.
-        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = false }));
+        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = false, [KioskFeatures.PhoneUpload] = false }));
         shell.Screen = KioskScreen.Home;
         shell.ShowPhoneCard.Should().BeFalse();
         shell.UsbColumnSpan.Should().Be(2, "the USB card takes the row");
         shell.Scanned(Code).Should().BeFalse();
 
-        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = true }));
+        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = true, [KioskFeatures.PhoneUpload] = false }));
         shell.Screen = KioskScreen.Home;
         shell.ShowPhoneCard.Should().BeTrue();
+
+        // "Telefondan yüklə" on as well (T-504): it takes the phone's place; the scanner still reads the QR.
+        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = true, [KioskFeatures.PhoneUpload] = true }));
+        shell.ShowPhoneCard.Should().BeFalse();
+        shell.ShowPhoneUploadCard.Should().BeTrue();
+        shell.UsbColumnSpan.Should().Be(1);
+        shell.ApplyConfiguration(Configuration(new Dictionary<string, bool> { [KioskFeatures.UserQrPrint] = true, [KioskFeatures.PhoneUpload] = false }));
+        shell.Screen = KioskScreen.Home;
 
         shell.Scanned("MOCKBANK:123456789").Should().BeFalse("a bank QR is not the kiosk's to read");
         shell.Scanned(Code).Should().BeTrue();

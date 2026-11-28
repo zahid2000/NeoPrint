@@ -12,6 +12,7 @@ Layihə sahibinin qərarları (2026-11-29, `docs/TASKS.md` T-502 – T-505):
 
 1. Müştəri kioskda "Telefondan yüklə"yə toxunur. Kiosk `POST /api/kiosks/me/phone-uploads` ilə sessiya açır. Cavab: `id`, `url`, `expiresAt`, `maxFiles`, `maxBytes`. Kiosk QR-ı göstərir.
 2. Telefon `https://upload.{host}/u/{açar}`-ı açır. Səhifə `GET /api/phone-uploads/{açar}` ilə vəziyyəti, limitləri və faylları alır.
+   Kiosk QR ekranında hər 2 saniyədən bir `GET /api/kiosks/me/phone-uploads/{id}` soruşur: fayl sayı və "göndərildi" ondan bilinir. Hub hadisələri backend-dən gedir, kiosk onları hələ dinləmir: sorğu hub-sız da işləyir.
 3. Hər fayl `POST /api/phone-uploads/{açar}/files` ilə gedir (multipart, bir fayl). `DELETE …/files/{fileId}` silir. Kiosk hər dəyişikliyi hub-dan alır: `PhoneUploadChanged(sessionId, fileCount)`.
 4. "Çapa göndər": `POST /api/phone-uploads/{açar}/send`. Sessiya `Sent` olur, açar ölür. Hub: `PhoneUploadSent(sessionId)`.
 5. Kiosk faylları alır: `GET /api/kiosks/me/phone-uploads/{id}` siyahını, `…/files/{fileId}` hər faylı verir. Kiosk onları öz şifrəli spool-una yazır və "Gələn fayllar" siyahısını açır.

@@ -111,6 +111,9 @@ public static class KioskFeatures
 
     /// <summary>The personal QR: the home screen's "Telefon / QR" card and the scanner reading it (T-502).</summary>
     public const string UserQrPrint = "user_qr_print";
+
+    /// <summary>"Telefondan yüklə": the kiosk's QR for sending files from a phone (T-504).</summary>
+    public const string PhoneUpload = "kiosk_phone_upload";
 }
 
 /// <summary>The rates of the kiosk's profile: the live quote on the options screen (plan section 7.3, screen 5).</summary>

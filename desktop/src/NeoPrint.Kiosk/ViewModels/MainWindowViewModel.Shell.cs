@@ -56,12 +56,25 @@ public sealed partial class MainWindowViewModel
     /// The "Telefon / QR" card is the personal QR's (T-502): shown only while
     /// <c>user_qr_print</c> is on for this kiosk; without it the USB card takes the row.
     /// </summary>
-    public bool ShowPhoneCard => _userQrPrint;
+    /// <remarks>
+    /// "Telefondan yüklə" (T-504) takes the same place - both are the phone's
+    /// way in - and wins it: the personal QR then works through the scanner alone.
+    /// </remarks>
+    public bool ShowPhoneCard => _userQrPrint && !_phoneUpload;
+
+    /// <summary>"Telefondan yüklə" (T-504): shown while <c>kiosk_phone_upload</c> is on for this kiosk.</summary>
+    public bool ShowPhoneUploadCard => _phoneUpload;
+
+    private bool PhoneSlotUsed => ShowPhoneCard || ShowPhoneUploadCard;
 
     /// <summary>The column of each way in, in the order the panel set.</summary>
-    public int UsbColumn => ShowPhoneCard ? ScreenLayout.ColumnOf("usb") : 0;
+    public int UsbColumn => PhoneSlotUsed ? ScreenLayout.ColumnOf("usb") : 0;
 
-    public int UsbColumnSpan => ShowPhoneCard ? 1 : 2;
+    public int UsbColumnSpan => PhoneSlotUsed ? 1 : 2;
+
+    public string PhoneUploadCardTitle => T("home.phoneUploadTitle");
+
+    public string PhoneUploadCardHint => T("home.phoneUploadHint");
 
     public int PhoneColumn => ScreenLayout.ColumnOf("phone");
 
@@ -81,7 +94,7 @@ public sealed partial class MainWindowViewModel
         nameof(PhoneCardTitle), nameof(PhoneCardHint), nameof(FeatureSizesTitle),
         nameof(FeatureSizesHint), nameof(FeatureColorTitle), nameof(FeatureColorHint), nameof(FeatureFastTitle),
         nameof(FeatureFastHint), nameof(FeatureSafeTitle), nameof(FeatureSafeHint), nameof(Hotline),
-        nameof(UsbColumn), nameof(UsbColumnSpan), nameof(ShowPhoneCard), nameof(PhoneColumn), nameof(HeroImageLeft), nameof(HeroArtColumn),
+        nameof(UsbColumn), nameof(UsbColumnSpan), nameof(ShowPhoneCard), nameof(ShowPhoneUploadCard), nameof(PhoneColumn), nameof(HeroImageLeft), nameof(HeroArtColumn),
         nameof(FooterFeatures),
     ];
 

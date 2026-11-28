@@ -187,6 +187,20 @@ internal sealed class OrderBackend : HttpMessageHandler
     /// <summary>Promo codes that exist and what they take off.</summary>
     public Dictionary<string, decimal> Promos { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The phone upload the kiosk opened (T-504), and what the phone did with it.</summary>
+    public Guid PhoneUploadId { get; } = Guid.NewGuid();
+
+    public string PhoneUploadStatus { get; set; } = "Open";
+
+    /// <summary>The files the phone sent: name, bytes.</summary>
+    public List<(Guid Id, string Name, byte[] Bytes)> PhoneFiles { get; } = [];
+
+    /// <summary>How often the kiosk closed the phone upload.</summary>
+    public int PhoneUploadsClosed { get; set; }
+
+    /// <summary>When set, opening a phone upload fails as offline.</summary>
+    public bool PhoneUploadOffline { get; set; }
+
     /// <summary>What a read personal QR lists (plan section 9.4).</summary>
     public List<UserQrItem> UserQrItems { get; } = [];
 
@@ -209,6 +223,36 @@ internal sealed class OrderBackend : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
+
+        if (path.Contains("/api/kiosks/me/phone-uploads", StringComparison.Ordinal))
+        {
+            if (PhoneUploadOffline)
+            {
+                throw new HttpRequestException("offline");
+            }
+
+            if (request.Method == HttpMethod.Post)
+            {
+                return Json(new PhoneUploadSession(PhoneUploadId, $"https://upload.test/u/{PhoneUploadId:N}", DateTime.UtcNow.AddMinutes(15), 5, 50L * 1024 * 1024));
+            }
+
+            if (request.Method == HttpMethod.Delete)
+            {
+                PhoneUploadsClosed++;
+                PhoneUploadStatus = "Closed";
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            if (path.Contains("/files/", StringComparison.Ordinal))
+            {
+                var fileId = Guid.Parse(path.Split('/')[^1]);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(PhoneFiles.Single(file => file.Id == fileId).Bytes) };
+            }
+
+            return Json(new PhoneUploadState(
+                PhoneUploadId, PhoneUploadStatus, DateTime.UtcNow.AddMinutes(15),
+                [.. PhoneFiles.Select(file => new PhoneUploadFileInfo(file.Id, file.Name, Path.GetExtension(file.Name).TrimStart('.'), file.Bytes.Length))]));
+        }
 
         if (path.EndsWith("/api/print-jobs/pending-for-user", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
         {

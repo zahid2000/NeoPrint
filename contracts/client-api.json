@@ -131,6 +131,26 @@
     },
     {
       "client": "kiosk",
+      "method": "POST",
+      "route": "api/kiosks/me/phone-uploads"
+    },
+    {
+      "client": "kiosk",
+      "method": "DELETE",
+      "route": "api/kiosks/me/phone-uploads/{}"
+    },
+    {
+      "client": "kiosk",
+      "method": "GET",
+      "route": "api/kiosks/me/phone-uploads/{}"
+    },
+    {
+      "client": "kiosk",
+      "method": "GET",
+      "route": "api/kiosks/me/phone-uploads/{}/files/{}"
+    },
+    {
+      "client": "kiosk",
       "method": "PUT",
       "route": "api/kiosks/me/printers"
     },

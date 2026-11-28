@@ -21,12 +21,14 @@ public sealed partial class PrintFlowViewModel
         FlowStage.Options => OptionsTitle,
         FlowStage.PaymentMethod => PayTitle,
         FlowStage.QrPayment => T("pay.qrTitle"),
+        FlowStage.PhoneQr => PhoneTitle,
+        FlowStage.Incoming => IncomingTitle,
         // Expired and the cancel screens say it in the middle, with their sign.
         _ => null,
     };
 
     /// <summary>Whether "Geri" shows: only where it goes somewhere.</summary>
-    public bool HasBack => Stage is FlowStage.Browse or FlowStage.UserFiles or FlowStage.Preview or FlowStage.Edit
+    public bool HasBack => Stage is FlowStage.Browse or FlowStage.UserFiles or FlowStage.Incoming or FlowStage.Preview or FlowStage.Edit
         or FlowStage.Layout or FlowStage.Options or FlowStage.QrPayment or FlowStage.CancelLookup or FlowStage.CancelConfirm;
 
     /// <summary>The header shows: a title, a "Geri", or both.</summary>
@@ -91,6 +93,9 @@ public sealed partial class PrintFlowViewModel
         {
             case FlowStage.Browse or FlowStage.UserFiles or FlowStage.CancelLookup:
                 LeaveCommand.Execute(null);
+                break;
+            case FlowStage.Incoming:
+                FinishIncomingCommand.Execute(null);
                 break;
             case FlowStage.Preview:
                 BackToBrowseCommand.Execute(null);

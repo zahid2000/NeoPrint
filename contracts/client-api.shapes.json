@@ -2,6 +2,9 @@
   "DELETE api/files/{}": {
     "response": "untyped"
   },
+  "DELETE api/kiosks/me/phone-uploads/{}": {
+    "response": "untyped"
+  },
   "DELETE api/prepared-prints/{}": {
     "response": "untyped"
   },
@@ -323,6 +326,29 @@
       "operatorName": "string?",
       "status": "string"
     }
+  },
+  "GET api/kiosks/me/phone-uploads/{}": {
+    "response": {
+      "expiresAt": "datetime",
+      "extensions": {
+        "list": "string"
+      },
+      "files": {
+        "list": {
+          "extension": "string",
+          "id": "guid",
+          "name": "string",
+          "size": "integer"
+        }
+      },
+      "id": "guid",
+      "maxBytes": "integer",
+      "maxFiles": "integer",
+      "status": "string"
+    }
+  },
+  "GET api/kiosks/me/phone-uploads/{}/files/{}": {
+    "response": "untyped"
   },
   "GET api/kiosks/me/queue": {
     "response": {
@@ -1414,6 +1440,16 @@
   },
   "POST api/kiosks/me/operator-logins/{}/end": {
     "response": "untyped"
+  },
+  "POST api/kiosks/me/phone-uploads": {
+    "response": {
+      "expiresAt": "datetime",
+      "id": "guid",
+      "maxBytes": "integer",
+      "maxFiles": "integer",
+      "token": "string",
+      "url": "string"
+    }
   },
   "POST api/kiosks/me/printers/telemetry": {
     "request": {

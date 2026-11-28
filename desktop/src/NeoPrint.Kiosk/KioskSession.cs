@@ -631,15 +631,25 @@ public sealed class KioskSession
             await flow.StartUserQrAsync(code).ConfigureAwait(true);
         };
 
+        // "Telefondan yüklə" (T-504): the QR, then the files as a list.
+        Action phoneUpload = async () =>
+        {
+            Touch();
+            _model.Screen = KioskScreen.Flow;
+            await flow.StartPhoneUploadAsync().ConfigureAwait(true);
+        };
+
         _model.PrintFromUsbRequested += printFromUsb;
         _model.CancelByCodeRequested += cancelByCode;
         _model.UserQrRequested += userQr;
+        _model.PhoneUploadRequested += phoneUpload;
 
         unsubscribe.Add(() =>
         {
             _model.PrintFromUsbRequested -= printFromUsb;
             _model.CancelByCodeRequested -= cancelByCode;
             _model.UserQrRequested -= userQr;
+            _model.PhoneUploadRequested -= phoneUpload;
         });
     }
 

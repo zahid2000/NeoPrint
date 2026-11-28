@@ -85,6 +85,10 @@ public static class ScreenConverters
 
     public static readonly IValueConverter IsCollected = Stage(FlowStage.Collected);
 
+    public static readonly IValueConverter IsPhoneQr = Stage(FlowStage.PhoneQr);
+
+    public static readonly IValueConverter IsIncoming = Stage(FlowStage.Incoming);
+
     public static readonly IValueConverter IsA4 = new FuncValueConverter<string, bool>(paper => paper == "A4");
 
     /// <summary>A keypad key whose glyph is smaller than a digit ("," and "-"); it is drawn larger (T-097).</summary>

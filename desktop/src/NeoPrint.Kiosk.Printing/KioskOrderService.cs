@@ -255,6 +255,16 @@ public sealed class KioskOrderService
     /// <summary>The user's files for this kiosk after their QR was read, and the grant to act on them.</summary>
     public Task<UserQrFiles> ScanUserQrAsync(string code, CancellationToken cancellationToken) => _api.ScanUserQrAsync(code, cancellationToken);
 
+    /// <summary>A QR for the phone (T-504).</summary>
+    public Task<PhoneUploadSession> StartPhoneUploadAsync(CancellationToken cancellationToken) => _api.StartPhoneUploadAsync(cancellationToken);
+
+    public Task<PhoneUploadState> PhoneUploadAsync(Guid id, CancellationToken cancellationToken) => _api.PhoneUploadAsync(id, cancellationToken);
+
+    public Task DownloadPhoneUploadFileAsync(Guid id, Guid fileId, string path, CancellationToken cancellationToken)
+        => _api.DownloadPhoneUploadFileAsync(id, fileId, path, cancellationToken);
+
+    public Task ClosePhoneUploadAsync(Guid id, CancellationToken cancellationToken) => _api.ClosePhoneUploadAsync(id, cancellationToken);
+
     /// <summary>
     /// A file prepared in the app, ordered here. Nothing goes to the spool now:
     /// once paid, the queue worker fetches the PDF from the backend (plan section 7.4).
