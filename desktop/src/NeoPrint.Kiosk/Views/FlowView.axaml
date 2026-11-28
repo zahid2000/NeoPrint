@@ -86,6 +86,7 @@
                         <ItemsControl ItemsSource="{Binding Entries}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:DriveEntry">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space4}">
                                     <Button Classes="file-row"
                                             IsEnabled="{Binding IsSelectable}"
                                             Command="{Binding $parent[UserControl].((vm:PrintFlowViewModel)DataContext).OpenCommand}"
@@ -110,6 +111,19 @@
                                             <TextBlock Grid.Column="2" Text="{Binding Detail}" Classes="caption" VerticalAlignment="Center" />
                                         </Grid>
                                     </Button>
+                                    <!-- On the list of files printed one by one (T-503): add, or take off again. -->
+                                    <ToggleButton Grid.Column="1" Classes="choose" IsVisible="{Binding IsChoosable}"
+                                                  IsChecked="{Binding Chosen.IsOn, Mode=OneWay}"
+                                                  ToolTip.Tip="{Binding $parent[UserControl].((vm:PrintFlowViewModel)DataContext).ChooseText}"
+                                                  AutomationProperties.Name="{Binding $parent[UserControl].((vm:PrintFlowViewModel)DataContext).ChooseText}"
+                                                  Command="{Binding $parent[UserControl].((vm:PrintFlowViewModel)DataContext).ToggleChosenCommand}"
+                                                  CommandParameter="{Binding}">
+                                        <Panel>
+                                            <PathIcon Data="{StaticResource IconAdd}" Width="32" Height="32" Foreground="{DynamicResource Brand600}" IsVisible="{Binding !Chosen.IsOn}" />
+                                            <PathIcon Data="{StaticResource IconCheck}" Width="32" Height="32" Foreground="{DynamicResource Neutral0}" IsVisible="{Binding Chosen.IsOn}" />
+                                        </Panel>
+                                    </ToggleButton>
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -1060,6 +1074,16 @@
                 <Button Classes="primary" Command="{Binding FindCommand}" IsEnabled="{Binding CanFind}"
                         IsVisible="{Binding Stage, Converter={x:Static vm:ScreenConverters.IsCancelLookup}}">
                     <TextBlock Text="{Binding FindText}" Foreground="{DynamicResource Neutral0}" />
+                </Button>
+                <!-- Several files from the stick (T-503): the list they are printed from one by one. -->
+                <Button Classes="primary" Command="{Binding PrintChosenCommand}">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Stage" Converter="{x:Static vm:ScreenConverters.IsBrowse}" />
+                            <Binding Path="HasChosen" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                    <TextBlock Text="{Binding ChosenText}" Foreground="{DynamicResource Neutral0}" />
                 </Button>
                 <Button Classes="primary" Command="{Binding RetryPaymentCommand}"
                         IsVisible="{Binding Stage, Converter={x:Static vm:ScreenConverters.IsPaymentExpired}}">

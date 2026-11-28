@@ -2,6 +2,7 @@ using FluentAssertions;
 
 using NeoPrint.Kiosk.Core;
 using NeoPrint.Kiosk.Localization;
+using NeoPrint.Kiosk.Platform.Abstractions;
 using NeoPrint.Kiosk.ViewModels;
 
 using Xunit;
@@ -136,6 +137,66 @@ public sealed class PhoneUploadFlowTests : IDisposable
         flow.IncomingFiles.Should().OnlyContain(file => file.IsPrinted);
         flow.FinishIncomingCommand.Execute(null);
         finished.Should().Be(1, "all printed: no second question");
+    }
+
+    [Fact]
+    public async Task Several_files_chosen_on_the_stick_make_the_same_list_and_the_stick_keeps_them()
+    {
+        var (flow, kit) = await FlowAsync();
+        var drive = Path.Combine(kit.Paths.Root, "stick");
+        Directory.CreateDirectory(drive);
+        var first = kit.Pdf(1, drive, "a.pdf");
+        kit.Pdf(1, drive, "b.pdf");
+        var third = kit.Pdf(1, drive, "c.pdf");
+        var finished = 0;
+        flow.Finished += () => finished++;
+
+        await flow.StartFromDriveAsync(new RemovableDrive(drive, "USB", 1, 1));
+        flow.HasChosen.Should().BeFalse();
+        var a = flow.Entries.Single(entry => entry.Name == "a.pdf");
+        var c = flow.Entries.Single(entry => entry.Name == "c.pdf");
+
+        flow.ToggleChosenCommand.Execute(a);
+        flow.ToggleChosenCommand.Execute(c);
+        a.Chosen.IsOn.Should().BeTrue();
+        flow.ChosenText.Should().Be(T("browse.printChosen", 2));
+
+        // Taken off again, and on again.
+        flow.ToggleChosenCommand.Execute(c);
+        c.Chosen.IsOn.Should().BeFalse();
+        flow.ToggleChosenCommand.Execute(c);
+
+        flow.PrintChosenCommand.Execute(null);
+
+        flow.Stage.Should().Be(FlowStage.Incoming);
+        flow.IncomingFiles.Select(file => file.Name).Should().Equal("a.pdf", "c.pdf");
+
+        flow.FinishIncomingCommand.Execute(null);
+        flow.FinishIncomingCommand.Execute(null);
+        finished.Should().Be(1);
+        File.Exists(first).Should().BeTrue("the customer's own files on the stick are never deleted");
+        File.Exists(third).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task No_more_files_are_chosen_than_the_panel_allows_at_once()
+    {
+        var (flow, kit) = await FlowAsync();
+        var drive = Path.Combine(kit.Paths.Root, "stick");
+        Directory.CreateDirectory(drive);
+        for (var i = 0; i < 7; i++)
+        {
+            kit.Pdf(1, drive, $"{i}.pdf");
+        }
+
+        await flow.StartFromDriveAsync(new RemovableDrive(drive, "USB", 1, 1));
+        foreach (var entry in flow.Entries.ToList())
+        {
+            flow.ToggleChosenCommand.Execute(entry);
+        }
+
+        flow.Entries.Count(entry => entry.Chosen.IsOn).Should().Be(flow.MaxFilesAtOnce);
+        flow.Error.Should().Be(T("browse.tooManyChosen", flow.MaxFilesAtOnce));
     }
 
     [Fact]

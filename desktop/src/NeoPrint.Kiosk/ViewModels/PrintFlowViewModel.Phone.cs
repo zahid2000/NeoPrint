@@ -401,3 +401,94 @@ public sealed partial class PrintFlowViewModel
         return string.IsNullOrWhiteSpace(cleaned) ? "file" : cleaned;
     }
 }
+
+/// <summary>Several files from the stick (T-503): chosen in the folder view, printed one by one from the list.</summary>
+public sealed partial class PrintFlowViewModel
+{
+    private readonly List<DriveEntry> _chosen = [];
+
+    /// <summary>The most files on the list at once (<c>PhoneUpload.MaxFiles</c>).</summary>
+    public int MaxFilesAtOnce => Math.Max(1, _orders.Configuration?.MaxFilesAtOnce ?? 5);
+
+    public bool HasChosen => _chosen.Count > 0;
+
+    public string ChosenText => T("browse.printChosen", _chosen.Count);
+
+    public string ChooseText => T("browse.choose");
+
+    /// <summary>"Siyahıya əlavə et" / off it again; past the limit the reason shows.</summary>
+    [RelayCommand]
+    private void ToggleChosen(DriveEntry? entry)
+    {
+        if (entry is null || !entry.IsChoosable)
+        {
+            return;
+        }
+
+        var existing = _chosen.FirstOrDefault(chosen => string.Equals(chosen.Path, entry.Path, StringComparison.Ordinal));
+        if (existing is not null)
+        {
+            _chosen.Remove(existing);
+            entry.Chosen.IsOn = false;
+            existing.Chosen.IsOn = false;
+            Error = null;
+        }
+        else if (_chosen.Count >= MaxFilesAtOnce)
+        {
+            Error = T("browse.tooManyChosen", MaxFilesAtOnce);
+        }
+        else
+        {
+            _chosen.Add(entry);
+            entry.Chosen.IsOn = true;
+            Error = null;
+        }
+
+        OnPropertyChanged(nameof(HasChosen));
+        OnPropertyChanged(nameof(ChosenText));
+    }
+
+    /// <summary>"Seçilmişləri çap et (N)": the list, the stick's files as they are.</summary>
+    [RelayCommand]
+    private void PrintChosen()
+    {
+        if (_chosen.Count == 0)
+        {
+            return;
+        }
+
+        var files = _chosen.Select(entry => new IncomingFile(entry.Name, entry.Path, SizeOf(entry.Path))).ToList();
+        _chosen.Clear();
+        OnPropertyChanged(nameof(HasChosen));
+
+        // Its own empty folder marks the list in use; the stick's files are not copied or deleted.
+        ShowIncoming(_orders.NewWorkFolder(), files);
+    }
+
+    /// <summary>The marks of the folder shown again: what is on the list stays marked.</summary>
+    private void MarkChosen()
+    {
+        foreach (var entry in Entries)
+        {
+            entry.Chosen.IsOn = _chosen.Any(chosen => string.Equals(chosen.Path, entry.Path, StringComparison.Ordinal));
+        }
+    }
+
+    private void ResetChosen()
+    {
+        _chosen.Clear();
+        OnPropertyChanged(nameof(HasChosen));
+    }
+
+    private static long SizeOf(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+}

@@ -46,7 +46,8 @@ public sealed record KioskConfigResponse(
     KioskUpdateSettingsDto? Update = null,
     Kiosks.KioskBrandingDto? Branding = null,
     KioskSleepSettingsDto? Sleep = null,
-    KioskCameraSettingsDto? Camera = null);
+    KioskCameraSettingsDto? Camera = null,
+    int MaxFilesAtOnce = Kiosks.PhoneUploadSettings.DefaultMaxFiles);
 
 /// <summary>
 /// The kiosk's night sleep (T-448): it never sleeps while it works - only
