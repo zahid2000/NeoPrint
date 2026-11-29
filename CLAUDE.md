@@ -4,6 +4,14 @@
 
 **Bütün hesabatlar, cədvəl başlıqları, xülasələr, suallar, izahlar və layihə sahibinə yazılan hər mətn Azərbaycan dilindədir.** İngiliscə hesabat **qadağandır** (M12 hesabatı ingiliscə gəldi — təkrarlanmamalıdır). Orijinal qalanlar yalnız: ad və kod identifikatorları, commit mesajları, fayl adları, əmrlər. **Hər hesabatı göndərməzdən əvvəl özünü yoxla:** ingiliscə cümlə varsa — göndərmə, Azərbaycancaya çevir.
 
+## ⛔ SƏRT QAYDA — yoxlanmamış iddia yoxdur (T-515)
+
+**Hesabatda "hazırdır", "imzalı", "yüklə", "işləyir", "deploy olundu" kimi hər iddia həmin anda yoxlanmış fakta əsaslanır.** Yoxlanmayıbsa açıq yazılır: "yoxlanmayıb". Təxmin fakt kimi yazılmır. m20.23 "imzalı, yüklə" kimi bildirildi, amma imzalanmamışdı — təkrarlanmamalıdır.
+
+- **Kiosk paketi:** CI ("Release packages") paketləri **imzasız** yığır. Layihə sahibinə "yüklə" deməzdən əvvəl: `tools/release-sign/staging-quickstart.ps1 -RunId <iş>` işlədilir, `%USERPROFILE%\.neoprint\staging-packages\<iş>\` altında hər paket üçün üç fayl (paket, `.manifest.json`, `.manifest.json.sig`) var və `release-sign verify --key-set staging` hər biri üçün `OK` verir. Hesabatda qovluq və `OK` sətirləri göstərilir.
+- **Deploy / server:** run-ın `conclusion` dəyəri və serverdən alınan cavab hesabatda olur.
+- **Hesabatdan əvvəl özünü yoxla:** hər "hazırdır" cümləsinin yanında onu sübut edən əmr və ya çıxış var? Yoxdursa — ya yoxla, ya da "yoxlanmayıb" yaz.
+
 ## Mənbələr və prioritet
 1. `docs/NeoPrint-PLAN.md` — layihənin əsas spesifikasiyası.
 2. `docs/ARCHITECTURE_RULES.md`

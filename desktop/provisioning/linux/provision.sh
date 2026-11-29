@@ -35,7 +35,7 @@
 # ---------------------------------------------------------------------------
 set -Eeuo pipefail
 
-PROVISIONING_VERSION="0.9.1"
+PROVISIONING_VERSION="0.9.2"
 
 API_URL=""
 ENROLLMENT_TOKEN=""
@@ -397,6 +397,37 @@ systemctl mask ctrl-alt-del.target >/dev/null 2>&1 || true
 for target in sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target; do
     keep "/etc/systemd/system/$target"
     systemctl mask "$target" >/dev/null 2>&1 || true
+done
+
+# No mouse pointer on the screen (T-514). cage draws its own arrow as soon as
+# any device with a pointer is attached (a mouse, a touchpad, a keyboard
+# receiver or scanner that also reports as a mouse), and a touch never moves
+# the pointer, so the arrow stays in the middle of the screen: the UI hiding
+# the pointer over its own window (T-337) cannot reach it. cage and Xwayland
+# take their arrow from a cursor theme. The kiosk unit points XCURSOR_PATH at
+# a folder of its own (systemd/neoprint-kiosk.service), where every theme name
+# cage asks for leads to cursors of one transparent pixel:
+# - "default": cage 0.1.5 (Ubuntu 24.04) creates the seat's cursor manager
+#   with no theme name, which wlroots reads as "default";
+# - "left_ptr": cage 0.1.5 and 0.2.0 pass DEFAULT_XCURSOR as the theme name of
+#   the one it gives Xwayland;
+# - "neoprint-blank": newer cage reads XCURSOR_THEME.
+# The system's own themes are not touched. Written here - a few bytes of the
+# Xcursor format - rather than shipped as a binary file.
+cursor_root=/usr/share/neoprint/cursors
+cursor_theme="$cursor_root/neoprint-blank"
+install -d -m 755 "$cursor_theme/cursors"
+printf '[Icon Theme]\nName=neoprint-blank\nComment=NeoPrint kiosk: no visible pointer\n' >"$cursor_theme/index.theme"
+# Header (magic, 16, version 1.0, one entry), the entry (image, size 24, at 28),
+# the image (36, image, 24, version 1, 1 x 1, hotspot 0 0, delay 0) and its
+# one pixel, fully transparent.
+printf 'Xcur\020\000\000\000\000\000\001\000\001\000\000\000\002\000\375\377\030\000\000\000\034\000\000\000\044\000\000\000\002\000\375\377\030\000\000\000\001\000\000\000\001\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000' >"$cursor_theme/cursors/left_ptr"
+for name in default arrow top_left_arrow pointer hand1 hand2 text xterm wait watch progress crosshair grab grabbing not-allowed; do
+    ln -sfn left_ptr "$cursor_theme/cursors/$name"
+done
+chmod 644 "$cursor_theme/index.theme" "$cursor_theme/cursors/left_ptr"
+for alias in default left_ptr; do
+    ln -sfnT neoprint-blank "$cursor_root/$alias"
 done
 
 cat >/etc/sysctl.d/99-neoprint-kiosk.conf <<'CONF'

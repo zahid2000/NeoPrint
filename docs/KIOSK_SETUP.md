@@ -438,6 +438,7 @@ Tam jurnal: `/var/log/neoprint/provision.log` (içində parol və açar yoxdur).
 - [ ] **Ctrl+Alt+Del**, **Ctrl+Alt+F2…F6**, **Alt+Tab** — heç nə açılmır, kompüter yenidən başlamır.
 - [ ] Müştəri flaşını ön yuvaya taxın: kiosk faylları göstərir; flaşı çıxarın — kiosk bunu görür.
 - [ ] Söndürüb yandırın: açılış mətnsizdir, ekranda yenə yalnız NeoPrint.
+- [ ] Ekranda siçan oxu yoxdur, USB siçan və ya skaner qoşulu olsa da (T-514). Ox ortada görünürsə, provisioning 0.9.2-dən köhnədir: paneldən provisioning paketini yeniləyin (köhnə kioskda əvvəl §11.8).
 
 ### 11.7. Golden image (bir neçə eyni kiosk)
 

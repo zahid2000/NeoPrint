@@ -27,6 +27,11 @@ StandardOutput=journal
 StandardError=journal
 
 Environment=XDG_SESSION_TYPE=wayland
+# cage's and Xwayland's arrow from a theme of transparent cursors, written by
+# provision.sh: no pointer on a touch screen, whatever is plugged in (T-514).
+# The folder is the kiosk's own; every theme name cage asks for leads there.
+Environment=XCURSOR_PATH=/usr/share/neoprint/cursors
+Environment=XCURSOR_THEME=neoprint-blank
 
 # Group access for the converter account in the work folder (setgid), none for
 # anyone else (docs/TASKS.md T-075).
