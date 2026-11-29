@@ -210,6 +210,9 @@ public sealed partial class KioskApiClient
     private static readonly TimeSpan RenewWindow = TimeSpan.FromMinutes(5);
 
     private readonly HttpClient _http;
+
+    /// <summary>The backend's clock, kept from each heartbeat (T-511).</summary>
+    public ServerClock Clock { get; } = new();
     private readonly IDeviceKeyStore _keys;
     private readonly ILogger<KioskApiClient> _logger;
     private readonly SemaphoreSlim _tokenLock = new(1, 1);
@@ -529,14 +532,20 @@ public sealed partial class KioskApiClient
         request.Content = JsonContent.Create(
             new { appVersion, agentVersion, printerOnline, safeMode, printerProblem, provisioningVersion, sleepingUntil }, options: JsonOptions);
 
+        var sentAt = DateTime.UtcNow;
         using var response = await Sent(_http.SendAsync(request, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var receivedAt = DateTime.UtcNow;
 
         ThrowIfRefused(response);
 
-        return await response.Content
+        var beat = await response.Content
                    .ReadFromJsonAsync<KioskHeartbeatResponse>(JsonOptions, cancellationToken)
                    .ConfigureAwait(false)
                ?? throw new InvalidOperationException("The heartbeat response was empty.");
+
+        // Countdowns to the backend's moments run on its clock (T-511).
+        Clock.Observe(beat.ServerTime, sentAt, receivedAt);
+        return beat;
     }
 
     /// <summary>Reports the kiosk's current state (plan section 7.9).</summary>

@@ -256,6 +256,9 @@ public sealed class KioskOrderService
     public Task<UserQrFiles> ScanUserQrAsync(string code, CancellationToken cancellationToken) => _api.ScanUserQrAsync(code, cancellationToken);
 
     /// <summary>A QR for the phone (T-504).</summary>
+    /// <summary>The backend's time now: what its QR links and payments end by (T-511).</summary>
+    public DateTime ServerNow => _api.Clock.UtcNow;
+
     public Task<PhoneUploadSession> StartPhoneUploadAsync(CancellationToken cancellationToken) => _api.StartPhoneUploadAsync(cancellationToken);
 
     public Task<PhoneUploadState> PhoneUploadAsync(Guid id, CancellationToken cancellationToken) => _api.PhoneUploadAsync(id, cancellationToken);

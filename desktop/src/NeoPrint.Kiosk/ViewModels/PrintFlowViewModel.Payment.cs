@@ -392,7 +392,7 @@ public sealed partial class PrintFlowViewModel
             : null;
 
     private int SecondsLeft()
-        => _payment is { } payment ? Math.Max(0, (int)Math.Ceiling((payment.ExpiresAt - DateTime.UtcNow).TotalSeconds)) : 0;
+        => _payment is { } payment ? Math.Max(0, (int)Math.Ceiling((payment.ExpiresAt - _orders.ServerNow).TotalSeconds)) : 0;
 
     private void UpdateCountdown()
     {

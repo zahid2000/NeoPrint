@@ -570,11 +570,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         CloseShellIfIdle(idle);
 
         // A file being prepared or an order being placed is left to finish; a
-        // QR being paid on a phone is not idleness - its own countdown ends it.
+        // QR being paid on a phone, or the QR a phone sends files to (T-512), is
+        // not idleness - its own countdown ends it.
         // The user's own file list closes sooner: their file names are on a public screen (plan 7.3, screen 10).
         var limit = OrderLimit(orderLimit);
 
-        if (Screen == KioskScreen.Flow && Flow is { Stage: not (FlowStage.Working or FlowStage.QrPayment) } flow && idle > limit)
+        if (Screen == KioskScreen.Flow && Flow is { Stage: not (FlowStage.Working or FlowStage.QrPayment or FlowStage.PhoneQr) } flow && idle > limit)
         {
             flow.Abandon();
             Screen = RestingScreen;
@@ -687,7 +688,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// on a phone, and not a finished one whose screen simply goes home.
     /// </summary>
     private bool HasOpenOrder => Screen == KioskScreen.Flow
-        && Flow is { Stage: not (FlowStage.Working or FlowStage.QrPayment or FlowStage.Placed or FlowStage.Collected or FlowStage.CancelDone) };
+        && Flow is { Stage: not (FlowStage.Working or FlowStage.QrPayment or FlowStage.PhoneQr or FlowStage.Placed or FlowStage.Collected or FlowStage.CancelDone) };
 
     private TimeSpan OrderLimit(TimeSpan orderLimit) =>
         Flow?.Stage == FlowStage.UserFiles && orderLimit > UserFilesFor ? UserFilesFor : orderLimit;

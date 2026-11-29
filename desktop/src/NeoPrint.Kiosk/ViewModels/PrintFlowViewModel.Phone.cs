@@ -162,7 +162,7 @@ public sealed partial class PrintFlowViewModel
                 }
 
                 UpdatePhoneCountdown();
-                if (DateTime.UtcNow >= session.ExpiresAt)
+                if (_orders.ServerNow >= session.ExpiresAt)
                 {
                     // The link died: nothing came, the customer is not here any more.
                     Leave();
@@ -377,7 +377,7 @@ public sealed partial class PrintFlowViewModel
             return;
         }
 
-        var seconds = Math.Max(0, (int)Math.Ceiling((phone.ExpiresAt - DateTime.UtcNow).TotalSeconds));
+        var seconds = Math.Max(0, (int)Math.Ceiling((phone.ExpiresAt - _orders.ServerNow).TotalSeconds));
         PhoneCountdownText = T("phone.timeLeft", $"{seconds / 60}:{seconds % 60:00}");
     }
 

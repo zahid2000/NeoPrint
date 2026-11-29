@@ -165,6 +165,42 @@ public sealed class PhoneUploadFlowTests : IDisposable
         flow.Error.Should().Be(T("phone.failed"));
     }
 
+    [Fact]
+    public async Task The_qr_counts_down_on_the_backend_s_clock_so_fifteen_minutes_read_15_00()
+    {
+        // The kiosk's own clock is three seconds behind the backend's (T-511).
+        var (flow, kit) = await FlowAsync();
+        kit.Backend.ServerAhead = TimeSpan.FromSeconds(3);
+        await kit.Api.SendHeartbeatAsync("1.0", null, printerOnline: true, TestContext.Current.CancellationToken);
+        kit.Api.Clock.Offset.Should().BeCloseTo(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1), "the heartbeat carries the backend's time");
+
+        // Exactly, so a slow test machine does not move the second.
+        var now = DateTime.UtcNow;
+        kit.Api.Clock.Observe(now + kit.Backend.ServerAhead, now, now);
+
+        await flow.StartPhoneUploadAsync();
+
+        flow.PhoneCountdownText.Should().Be(T("phone.timeLeft", "15:00"));
+        flow.CancelPhoneCommand.Execute(null);
+    }
+
+    [Fact]
+    public async Task The_qr_screen_is_not_ended_by_the_idle_timer_only_by_its_own_fifteen_minutes()
+    {
+        // "Sessiya bitir" came up a minute into the QR (T-512).
+        var (flow, _) = await FlowAsync();
+        var shell = new MainWindowViewModel { Flow = flow, Screen = KioskScreen.Flow };
+        await flow.StartPhoneUploadAsync();
+
+        shell.UpdateIdleWarning(TimeSpan.FromSeconds(80));
+        shell.ShowIdleWarning.Should().BeFalse();
+        shell.ResetIfIdle(TimeSpan.FromMinutes(10), TimeSpan.FromSeconds(90), "az").Should().BeFalse();
+
+        shell.Screen.Should().Be(KioskScreen.Flow);
+        flow.Stage.Should().Be(FlowStage.PhoneQr);
+        flow.CancelPhoneCommand.Execute(null);
+    }
+
     public void Dispose()
     {
         foreach (var kit in _kits)

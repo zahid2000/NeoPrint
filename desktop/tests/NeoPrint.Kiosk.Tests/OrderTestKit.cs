@@ -41,6 +41,9 @@ internal sealed class OrderTestKit : IDisposable
 
     public FlashUploads FlashUploads { get; private init; } = null!;
 
+    /// <summary>The client the services share: its heartbeat sets the backend's clock (T-511).</summary>
+    public KioskApiClient Api { get; private init; } = null!;
+
     public JobJournal Journal { get; }
 
     public KioskOrderService Orders { get; }
@@ -95,7 +98,7 @@ internal sealed class OrderTestKit : IDisposable
             uploads,
             NullLogger<KioskOrderService>.Instance);
 
-        return new OrderTestKit(paths, backend, spool, journal, printer, orders, worker) { FlashUploads = uploads };
+        return new OrderTestKit(paths, backend, spool, journal, printer, orders, worker) { FlashUploads = uploads, Api = api };
     }
 
     public void Dispose()
@@ -198,6 +201,9 @@ internal sealed class OrderBackend : HttpMessageHandler
     /// <summary>How often the kiosk closed the phone upload.</summary>
     public int PhoneUploadsClosed { get; set; }
 
+    /// <summary>How far the backend's clock is ahead of the kiosk's (T-511).</summary>
+    public TimeSpan ServerAhead { get; set; }
+
     /// <summary>When set, opening a phone upload fails as offline.</summary>
     public bool PhoneUploadOffline { get; set; }
 
@@ -224,6 +230,11 @@ internal sealed class OrderBackend : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath;
 
+        if (path.EndsWith("/api/kiosks/heartbeat", StringComparison.Ordinal))
+        {
+            return Json(new KioskHeartbeatResponse("Online", 15, DateTime.UtcNow, DateTime.UtcNow + ServerAhead));
+        }
+
         if (path.Contains("/api/kiosks/me/phone-uploads", StringComparison.Ordinal))
         {
             if (PhoneUploadOffline)
@@ -233,7 +244,7 @@ internal sealed class OrderBackend : HttpMessageHandler
 
             if (request.Method == HttpMethod.Post)
             {
-                return Json(new PhoneUploadSession(PhoneUploadId, $"https://upload.test/u/{PhoneUploadId:N}", DateTime.UtcNow.AddMinutes(15), 5, 50L * 1024 * 1024));
+                return Json(new PhoneUploadSession(PhoneUploadId, $"https://upload.test/u/{PhoneUploadId:N}", DateTime.UtcNow.AddMinutes(15) + ServerAhead, 5, 50L * 1024 * 1024));
             }
 
             if (request.Method == HttpMethod.Delete)
