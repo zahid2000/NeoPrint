@@ -160,9 +160,9 @@ public sealed class CameraRequestRepository : ICameraRequestRepository
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-    public Task<CameraRequest?> LatestAsync(Guid kioskId, DateTime from, DateTime to, CancellationToken cancellationToken = default)
+    public Task<CameraRequest?> LatestCoveringAsync(Guid kioskId, DateTime from, DateTime to, CancellationToken cancellationToken = default)
         => _context.CameraRequests
-            .Find(request => request.KioskId == kioskId && request.From < to && request.To > from)
+            .Find(request => request.KioskId == kioskId && request.From <= from && request.To >= to)
             .SortByDescending(request => request.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken)!;
 
@@ -191,7 +191,69 @@ public sealed class RedisCameraLiveStore : ICameraLiveStore
         => _redis.GetDatabase().KeyExistsAsync(WatchKey(kioskId));
 
     public Task StopAsync(Guid kioskId, CancellationToken cancellationToken = default)
-        => _redis.GetDatabase().KeyDeleteAsync([WatchKey(kioskId), FrameKey(kioskId)]);
+        => _redis.GetDatabase().KeyDeleteAsync([WatchKey(kioskId), FrameKey(kioskId), HeaderKey(kioskId), FragmentsKey(kioskId)]);
+
+    public Task PutVideoHeaderAsync(Guid kioskId, Guid stream, byte[] header, TimeSpan lifetime, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+
+        // Sixteen bytes of stream, then the header.
+        var value = new byte[16 + header.Length];
+        stream.TryWriteBytes(value);
+        header.CopyTo(value, 16);
+
+        return _redis.GetDatabase().StringSetAsync(HeaderKey(kioskId), value, lifetime);
+    }
+
+    public async Task PutVideoFragmentAsync(Guid kioskId, CameraLiveFragment fragment, TimeSpan lifetime, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(fragment);
+
+        // Stream (16), sequence (8), time (8), then the fragment.
+        var value = new byte[32 + fragment.Data.Length];
+        fragment.Stream.TryWriteBytes(value);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(value.AsSpan(16), fragment.Sequence);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(value.AsSpan(24), fragment.At.Ticks);
+        fragment.Data.CopyTo(value, 32);
+
+        var database = _redis.GetDatabase();
+        var key = FragmentsKey(kioskId);
+        var batch = database.CreateBatch();
+        var push = batch.ListRightPushAsync(key, value);
+        var trim = batch.ListTrimAsync(key, -CameraViewingHandlers.KeptFragments, -1);
+        var expire = batch.KeyExpireAsync(key, lifetime);
+        batch.Execute();
+        await Task.WhenAll(push, trim, expire).ConfigureAwait(false);
+    }
+
+    public async Task<CameraLiveVideo?> GetVideoAsync(Guid kioskId, CancellationToken cancellationToken = default)
+    {
+        var database = _redis.GetDatabase();
+        byte[]? header = await database.StringGetAsync(HeaderKey(kioskId)).ConfigureAwait(false);
+        if (header is null || header.Length <= 16)
+        {
+            return null;
+        }
+
+        var kept = await database.ListRangeAsync(FragmentsKey(kioskId)).ConfigureAwait(false);
+        var fragments = new List<CameraLiveFragment>(kept.Length);
+        foreach (var item in kept)
+        {
+            byte[]? value = item;
+            if (value is null || value.Length <= 32)
+            {
+                continue;
+            }
+
+            fragments.Add(new CameraLiveFragment(
+                new Guid(value.AsSpan(0, 16)),
+                System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(value.AsSpan(16)),
+                value[32..],
+                new DateTime(System.Buffers.Binary.BinaryPrimitives.ReadInt64LittleEndian(value.AsSpan(24)), DateTimeKind.Utc)));
+        }
+
+        return new CameraLiveVideo(new Guid(header.AsSpan(0, 16)), header[16..], fragments);
+    }
 
     public Task PutFrameAsync(Guid kioskId, CameraLiveFrame frame, TimeSpan lifetime, CancellationToken cancellationToken = default)
     {
@@ -220,6 +282,10 @@ public sealed class RedisCameraLiveStore : ICameraLiveStore
     private static StackExchange.Redis.RedisKey WatchKey(Guid kioskId) => $"camera:live:watch:{kioskId}";
 
     private static StackExchange.Redis.RedisKey FrameKey(Guid kioskId) => $"camera:live:frame:{kioskId}";
+
+    private static StackExchange.Redis.RedisKey HeaderKey(Guid kioskId) => $"camera:live:header:{kioskId}";
+
+    private static StackExchange.Redis.RedisKey FragmentsKey(Guid kioskId) => $"camera:live:fragments:{kioskId}";
 }
 
 /// <summary>The archive's daily clean-up, as a Hangfire job.</summary>

@@ -34,8 +34,12 @@ public interface ICameraRequestRepository
     /// <summary>The kiosk's requests it has not answered, not yet expired; oldest first.</summary>
     Task<IReadOnlyList<CameraRequest>> ListPendingAsync(Guid kioskId, DateTime now, CancellationToken cancellationToken = default);
 
-    /// <summary>The newest request whose span meets this one, if any.</summary>
-    Task<CameraRequest?> LatestAsync(Guid kioskId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// The newest request whose span holds the whole of this one, if any (T-509):
+    /// one that only overlapped it - "nothing there" for the quarter hour before -
+    /// said nothing about the rest, and hid "Kioskdan gətir" for it.
+    /// </summary>
+    Task<CameraRequest?> LatestCoveringAsync(Guid kioskId, DateTime from, DateTime to, CancellationToken cancellationToken = default);
 
     Task UpdateAsync(CameraRequest request, CancellationToken cancellationToken = default);
 
@@ -56,10 +60,36 @@ public interface ICameraLiveStore
     Task PutFrameAsync(Guid kioskId, CameraLiveFrame frame, TimeSpan lifetime, CancellationToken cancellationToken = default);
 
     Task<CameraLiveFrame?> GetFrameAsync(Guid kioskId, CancellationToken cancellationToken = default);
+
+    /// <summary>The live video's header (T-507): what every fragment of <paramref name="stream"/> is decoded with.</summary>
+    Task PutVideoHeaderAsync(Guid kioskId, Guid stream, byte[] header, TimeSpan lifetime, CancellationToken cancellationToken = default);
+
+    /// <summary>One fragment of the live video; only the newest <see cref="CameraViewingHandlers.KeptFragments"/> are kept.</summary>
+    Task PutVideoFragmentAsync(Guid kioskId, CameraLiveFragment fragment, TimeSpan lifetime, CancellationToken cancellationToken = default);
+
+    /// <summary>The live video's header and its kept fragments, oldest first; null with no header.</summary>
+    Task<CameraLiveVideo?> GetVideoAsync(Guid kioskId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>One live JPEG and when the backend got it.</summary>
 public sealed record CameraLiveFrame(byte[] Jpeg, DateTime At);
+
+/// <summary>
+/// One piece of the live video (T-507): a fragment (<c>moof</c> + <c>mdat</c>)
+/// of the kiosk's H.264 stream, each starting at a key frame. A new FFmpeg run
+/// is a new <paramref name="Stream"/>, with its own header.
+/// </summary>
+public sealed record CameraLiveFragment(Guid Stream, long Sequence, byte[] Data, DateTime At);
+
+/// <summary>The live video as kept: its header (<c>ftyp</c> + <c>moov</c>) and newest fragments.</summary>
+public sealed record CameraLiveVideo(Guid Stream, byte[] Header, IReadOnlyList<CameraLiveFragment> Fragments);
+
+/// <summary>
+/// What the panel is given of the live video: the header and the newest
+/// fragment when it starts (or the kiosk started a new stream), else the
+/// fragments after the last one it has.
+/// </summary>
+public sealed record CameraLiveVideoPart(Guid Stream, long Last, bool WithHeader, DateTime At, byte[] Body);
 
 /// <summary>The camera of one kiosk, as the panel sees a time span.</summary>
 /// <param name="CameraOn">The kiosk's camera is turned on (<c>kiosk_camera</c>).</param>
@@ -75,7 +105,8 @@ public sealed record CameraRequestView(Guid Id, DateTime From, DateTime To, stri
 public sealed record CameraMinuteVideo(string FileName, long Length, Stream Content);
 
 /// <param name="Live">Somebody still watches: the kiosk keeps sending.</param>
-public sealed record CameraLiveAnswer(bool Live);
+/// <param name="NeedHeader">The live video's header is not here (expired, or another stream's): send it again (T-507).</param>
+public sealed record CameraLiveAnswer(bool Live, bool NeedHeader = false);
 
 /// <summary>The recorded minutes of a span (<c>GET admin/kiosks/{id}/camera/footage</c>).</summary>
 public sealed record ListCameraFootageQuery(Guid AdminUserId, Guid KioskId, DateTime From, DateTime To) : IRequest<CameraFootageView>;
@@ -92,6 +123,12 @@ public sealed record StartCameraLiveCommand(Guid AdminUserId, Guid KioskId, stri
 /// <summary>The latest live frame, null when none came in the last seconds; asking keeps the watch alive.</summary>
 public sealed record GetCameraLiveFrameQuery(Guid AdminUserId, Guid KioskId) : IRequest<CameraLiveFrame?>;
 
+/// <summary>
+/// The live video after <paramref name="After"/> of <paramref name="Stream"/>
+/// (T-507); null when nothing newer came. Asking keeps the watch alive.
+/// </summary>
+public sealed record GetCameraLiveVideoQuery(Guid AdminUserId, Guid KioskId, Guid? Stream, long? After) : IRequest<CameraLiveVideoPart?>;
+
 public sealed record StopCameraLiveCommand(Guid AdminUserId, Guid KioskId) : IRequest;
 
 /// <summary>What the panel asked of this kiosk and it has not answered (<c>GET kiosks/me/camera/requests</c>).</summary>
@@ -107,6 +144,12 @@ public sealed record CompleteKioskCameraRequestCommand(Guid DeviceId, Guid Reque
 /// <summary>One live frame (<c>POST kiosks/me/camera/live</c>).</summary>
 public sealed record PostKioskCameraFrameCommand(Guid DeviceId, Stream Body) : IRequest<CameraLiveAnswer>;
 
+/// <summary>
+/// The live video (<c>POST kiosks/me/camera/live/video</c>, T-507): the
+/// stream's header when <paramref name="Sequence"/> is null, else one fragment.
+/// </summary>
+public sealed record PostKioskCameraVideoCommand(Guid DeviceId, Guid Stream, long? Sequence, Stream Body) : IRequest<CameraLiveAnswer>;
+
 public sealed class CameraViewingHandlers :
     IRequestHandler<ListCameraFootageQuery, CameraFootageView>,
     IRequestHandler<RequestCameraFootageCommand, CameraRequestView>,
@@ -117,7 +160,9 @@ public sealed class CameraViewingHandlers :
     IRequestHandler<ListKioskCameraRequestsQuery, IReadOnlyList<CameraRequestView>>,
     IRequestHandler<UploadRequestedCameraMinuteCommand, CameraSegmentView>,
     IRequestHandler<CompleteKioskCameraRequestCommand, CameraRequestView>,
-    IRequestHandler<PostKioskCameraFrameCommand, CameraLiveAnswer>
+    IRequestHandler<PostKioskCameraFrameCommand, CameraLiveAnswer>,
+    IRequestHandler<GetCameraLiveVideoQuery, CameraLiveVideoPart?>,
+    IRequestHandler<PostKioskCameraVideoCommand, CameraLiveAnswer>
 {
     /// <summary>A minute asked of the kiosk is kept this long for viewing.</summary>
     public static readonly TimeSpan FetchedLifetime = TimeSpan.FromHours(24);
@@ -130,6 +175,18 @@ public sealed class CameraViewingHandlers :
 
     /// <summary>A 640-pixel JPEG is tens of kilobytes; anything near this is not one.</summary>
     public const int MaxFrameBytes = 1024 * 1024;
+
+    /// <summary>The live video's header is a few hundred bytes (T-507).</summary>
+    public const int MaxVideoHeaderBytes = 64 * 1024;
+
+    /// <summary>A second of 1080p at a high rate is well under this.</summary>
+    public const int MaxVideoFragmentBytes = 4 * 1024 * 1024;
+
+    /// <summary>The live video's fragments kept: a few seconds, for a panel a little behind.</summary>
+    public const int KeptFragments = 4;
+
+    /// <summary>The header outlives the fragments: it is sent once a stream, they every second.</summary>
+    public static readonly TimeSpan VideoHeaderLifetime = TimeSpan.FromMinutes(10);
 
     /// <summary>The longest span listed at once.</summary>
     public static readonly TimeSpan MaxListSpan = TimeSpan.FromDays(1);
@@ -184,7 +241,7 @@ public sealed class CameraViewingHandlers :
         var (from, to) = Span(request.From, request.To, MaxListSpan);
 
         var minutes = await _segments.ListAsync(kiosk.Id, from.AddMinutes(-2), to, cancellationToken).ConfigureAwait(false);
-        var asked = await _requests.LatestAsync(kiosk.Id, from, to, cancellationToken).ConfigureAwait(false);
+        var asked = await _requests.LatestCoveringAsync(kiosk.Id, from, to, cancellationToken).ConfigureAwait(false);
 
         return new CameraFootageView(
             await CameraOnAsync(kiosk.Id, cancellationToken).ConfigureAwait(false),
@@ -213,7 +270,7 @@ public sealed class CameraViewingHandlers :
         }
 
         // Asked twice - a double click, a retry: the kiosk is not asked again.
-        var latest = await _requests.LatestAsync(kiosk.Id, from, to, cancellationToken).ConfigureAwait(false);
+        var latest = await _requests.LatestCoveringAsync(kiosk.Id, from, to, cancellationToken).ConfigureAwait(false);
         if (latest is { Status: CameraRequestStatus.Pending } && latest.From == from && latest.To == to && latest.ExpiresAt > now)
         {
             return View(latest);
@@ -417,6 +474,113 @@ public sealed class CameraViewingHandlers :
         await _live.PutFrameAsync(kioskId, new CameraLiveFrame(jpeg, _clock.UtcNow), FrameLifetime, cancellationToken).ConfigureAwait(false);
 
         return new CameraLiveAnswer(true);
+    }
+
+    /// <inheritdoc cref="PostKioskCameraVideoCommand" />
+    public async Task<CameraLiveAnswer> Handle(PostKioskCameraVideoCommand request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var kioskId = await KioskOfAsync(request.DeviceId, cancellationToken).ConfigureAwait(false);
+        if (!await _live.IsWatchedAsync(kioskId, cancellationToken).ConfigureAwait(false))
+        {
+            return new CameraLiveAnswer(false);
+        }
+
+        if (request.Sequence is not { } sequence)
+        {
+            // The header: an MP4's ftyp, then its moov.
+            var header = await ReadAllAsync(request.Body, MaxVideoHeaderBytes, cancellationToken).ConfigureAwait(false);
+            if (!StartsWithBox(header, "ftyp"))
+            {
+                throw new DomainException("camera.frameInvalid");
+            }
+
+            await _live.PutVideoHeaderAsync(kioskId, request.Stream, header, VideoHeaderLifetime, cancellationToken).ConfigureAwait(false);
+            return new CameraLiveAnswer(true);
+        }
+
+        var fragment = await ReadAllAsync(request.Body, MaxVideoFragmentBytes, cancellationToken).ConfigureAwait(false);
+        if (!StartsWithBox(fragment, "moof"))
+        {
+            throw new DomainException("camera.frameInvalid");
+        }
+
+        // A fragment is no use without its stream's header: the kiosk is asked for it.
+        var video = await _live.GetVideoAsync(kioskId, cancellationToken).ConfigureAwait(false);
+        if (video is null || video.Stream != request.Stream)
+        {
+            return new CameraLiveAnswer(true, NeedHeader: true);
+        }
+
+        await _live.PutVideoFragmentAsync(
+                kioskId, new CameraLiveFragment(request.Stream, sequence, fragment, _clock.UtcNow), FrameLifetime, cancellationToken)
+            .ConfigureAwait(false);
+        return new CameraLiveAnswer(true);
+    }
+
+    /// <inheritdoc cref="GetCameraLiveVideoQuery" />
+    public async Task<CameraLiveVideoPart?> Handle(GetCameraLiveVideoQuery request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var kiosk = await VisibleKioskAsync(request.AdminUserId, request.KioskId, cancellationToken).ConfigureAwait(false);
+
+        // Asking is watching, as with frames.
+        await _live.WatchAsync(kiosk.Id, LiveLease, cancellationToken).ConfigureAwait(false);
+
+        var video = await _live.GetVideoAsync(kiosk.Id, cancellationToken).ConfigureAwait(false);
+        if (video is null)
+        {
+            return null;
+        }
+
+        var now = _clock.UtcNow;
+        var fragments = video.Fragments
+            .Where(fragment => fragment.Stream == video.Stream && now - fragment.At <= FrameLifetime)
+            .OrderBy(fragment => fragment.Sequence)
+            .ToList();
+        if (fragments.Count == 0)
+        {
+            return null;
+        }
+
+        var newest = fragments[^1];
+
+        // Starting, or the kiosk started over: the header and the newest
+        // fragment - it begins with a key frame, so the picture is there at once.
+        if (request.Stream != video.Stream || request.After is not { } after)
+        {
+            return new CameraLiveVideoPart(video.Stream, newest.Sequence, true, newest.At, [.. video.Header, .. newest.Data]);
+        }
+
+        var newer = fragments.Where(fragment => fragment.Sequence > after).ToList();
+        return newer.Count == 0
+            ? null
+            : new CameraLiveVideoPart(video.Stream, newest.Sequence, false, newest.At, [.. newer.SelectMany(fragment => fragment.Data)]);
+    }
+
+    private static bool StartsWithBox(byte[] bytes, string type)
+        => bytes.Length >= 8
+            && System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes) >= 8
+            && System.Text.Encoding.ASCII.GetString(bytes, 4, 4) == type;
+
+    private static async Task<byte[]> ReadAllAsync(Stream body, int max, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16384];
+        int read;
+        while ((read = await body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            if (buffer.Length + read > max)
+            {
+                throw new DomainException("camera.frameInvalid");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return buffer.ToArray();
     }
 
     private static async Task<byte[]> ReadFrameAsync(Stream body, CancellationToken cancellationToken)

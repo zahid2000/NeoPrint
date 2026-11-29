@@ -82,6 +82,31 @@ public sealed class AdminCameraController : ControllerBase
         return File(frame.Jpeg, "image/jpeg");
     }
 
+    /// <summary>
+    /// The live video (T-507), fragmented MP4: the header and the newest
+    /// fragment to start with (<c>X-Live-Header: 1</c>), then the fragments
+    /// after <paramref name="after"/>. 204 while nothing newer came - a kiosk
+    /// that sends only frames (an older version) never sends any.
+    /// </summary>
+    [HttpGet("live/video")]
+    [HasPermission(Permissions.CameraView)]
+    public async Task<IActionResult> Video(Guid id, [FromQuery] Guid? stream, [FromQuery] long? after, CancellationToken cancellationToken)
+    {
+        var part = await _sender.Send(new GetCameraLiveVideoQuery(AdminId, id, stream, after), cancellationToken);
+        Response.Headers.CacheControl = "no-store";
+
+        if (part is null)
+        {
+            return NoContent();
+        }
+
+        Response.Headers["X-Live-Stream"] = part.Stream.ToString();
+        Response.Headers["X-Live-Sequence"] = part.Last.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Response.Headers["X-Live-Header"] = part.WithHeader ? "1" : "0";
+        Response.Headers["X-Frame-At"] = part.At.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        return File(part.Body, "video/mp4");
+    }
+
     /// <summary>Stops watching: the kiosk stops at its next frame.</summary>
     [HttpDelete("live")]
     [HasPermission(Permissions.CameraView)]

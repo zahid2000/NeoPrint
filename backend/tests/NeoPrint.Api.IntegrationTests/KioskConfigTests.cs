@@ -1153,6 +1153,13 @@ public sealed class KioskConfigTests
 
             var footage = await admin.GetFromJsonAsync<JsonElement>($"{camera}/footage?{Query(span.from, span.to)}");
             footage.GetProperty("request").GetProperty("delivered").GetInt32().Should().Be(1);
+
+            // A span the request only partly held is not answered by it (T-509): its rest may still be fetched.
+            var later = await admin.GetFromJsonAsync<JsonElement>($"{camera}/footage?{Query(span.from.AddMinutes(2), span.to.AddMinutes(10))}");
+            (later.TryGetProperty("request", out var partly) && partly.ValueKind != JsonValueKind.Null).Should().BeFalse();
+            var inside = await admin.GetFromJsonAsync<JsonElement>($"{camera}/footage?{Query(span.from.AddMinutes(1), span.to.AddMinutes(-1))}");
+            inside.GetProperty("request").GetProperty("id").GetGuid().Should().Be(requestId);
+
             var minute = footage.GetProperty("minutes").EnumerateArray().Single();
             minute.GetProperty("fetched").GetBoolean().Should().BeTrue();
             minute.GetProperty("expiresAt").GetDateTime().Should().BeCloseTo(DateTime.UtcNow.AddDays(1), TimeSpan.FromMinutes(5));
@@ -1191,8 +1198,63 @@ public sealed class KioskConfigTests
             (await kiosk.PostAsync("/api/kiosks/me/camera/live", new ByteArrayContent("<svg/>"u8.ToArray())))
                 .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
+            // The live video (T-507): the stream's header once, then a fragment a second.
+            static byte[] Box(string type, int size)
+            {
+                var box = new byte[size];
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(box, (uint)size);
+                System.Text.Encoding.ASCII.GetBytes(type).CopyTo(box, 4);
+                box[^1] = (byte)size;
+                return box;
+            }
+
+            var stream = Guid.NewGuid();
+            byte[] header = [.. Box("ftyp", 24), .. Box("moov", 40)];
+            byte[] Fragment(int size) => [.. Box("moof", size), .. Box("mdat", 16)];
+            async Task<JsonElement> VideoAsync(long? sequence, byte[] body)
+            {
+                var url = $"/api/kiosks/me/camera/live/video?stream={stream}" + (sequence is { } n ? $"&sequence={n}" : "");
+                var response = await kiosk.PostAsync(url, new ByteArrayContent(body));
+                response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+                return await response.Content.ReadFromJsonAsync<JsonElement>();
+            }
+
+            // A fragment before its header: the kiosk is asked for the header.
+            (await VideoAsync(1, Fragment(20))).GetProperty("needHeader").GetBoolean().Should().BeTrue();
+            (await admin.GetAsync($"{camera}/live/video")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+            (await VideoAsync(null, header)).GetProperty("live").GetBoolean().Should().BeTrue();
+            (await VideoAsync(1, Fragment(20))).GetProperty("needHeader").GetBoolean().Should().BeFalse();
+            await VideoAsync(2, Fragment(21));
+
+            // Starting: the header and the newest fragment, which begins with a key frame.
+            var first = await admin.GetAsync($"{camera}/live/video");
+            first.StatusCode.Should().Be(HttpStatusCode.OK);
+            first.Content.Headers.ContentType!.MediaType.Should().Be("video/mp4");
+            first.Headers.GetValues("X-Live-Header").Single().Should().Be("1");
+            first.Headers.GetValues("X-Live-Stream").Single().Should().Be(stream.ToString());
+            first.Headers.GetValues("X-Live-Sequence").Single().Should().Be("2");
+            (await first.Content.ReadAsByteArrayAsync()).Should().Equal([.. header, .. Fragment(21)]);
+
+            // Then only what is newer.
+            (await admin.GetAsync($"{camera}/live/video?stream={stream}&after=2")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            await VideoAsync(3, Fragment(22));
+            var next = await admin.GetAsync($"{camera}/live/video?stream={stream}&after=2");
+            next.Headers.GetValues("X-Live-Header").Single().Should().Be("0");
+            (await next.Content.ReadAsByteArrayAsync()).Should().Equal(Fragment(22));
+
+            // Another stream (FFmpeg started again): the header comes with it.
+            (await admin.GetAsync($"{camera}/live/video?stream={Guid.NewGuid()}&after=3")).Headers.GetValues("X-Live-Header").Single().Should().Be("1");
+
+            // Only MP4 boxes reach the panel's player.
+            (await kiosk.PostAsync($"/api/kiosks/me/camera/live/video?stream={stream}", new ByteArrayContent(jpeg)))
+                .StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await kiosk.PostAsync($"/api/kiosks/me/camera/live/video?stream={stream}&sequence=4", new ByteArrayContent(header)))
+                .StatusCode.Should().Be(HttpStatusCode.Conflict);
+
             (await admin.DeleteAsync($"{camera}/live")).StatusCode.Should().Be(HttpStatusCode.NoContent);
             (await FrameAsync(jpeg)).Should().BeFalse("nobody watches any more");
+            (await VideoAsync(5, Fragment(20))).GetProperty("live").GetBoolean().Should().BeFalse("nobody watches the video either");
 
             // Every look is on the record.
             using var scope = _fixture.Services.CreateScope();

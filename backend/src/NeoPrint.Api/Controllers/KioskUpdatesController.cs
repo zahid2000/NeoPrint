@@ -169,6 +169,19 @@ public sealed class KioskUpdatesController : ControllerBase
             ? Ok(await _sender.Send(new PostKioskCameraFrameCommand(deviceId, Request.Body), cancellationToken))
             : Forbid();
 
+    /// <summary>
+    /// The live video (T-507): with no <paramref name="sequence"/> the stream's
+    /// header, else one fragment of it. The answer says whether somebody still
+    /// watches, and whether the header has to be sent again.
+    /// </summary>
+    [HttpPost("kiosks/me/camera/live/video")]
+    [RequestSizeLimit(CameraViewingHandlers.MaxVideoFragmentBytes + 4096L)]
+    public async Task<ActionResult<CameraLiveAnswer>> CameraLiveVideo(
+        [FromQuery] Guid stream, [FromQuery] long? sequence, CancellationToken cancellationToken)
+        => _currentUser.DeviceId is { } deviceId
+            ? Ok(await _sender.Send(new PostKioskCameraVideoCommand(deviceId, stream, sequence, Request.Body), cancellationToken))
+            : Forbid();
+
     private static async Task SkipAsync(Stream content, long count, CancellationToken cancellationToken)
     {
         var buffer = new byte[81920];

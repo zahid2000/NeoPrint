@@ -13,8 +13,9 @@ using Xunit;
 namespace NeoPrint.Kiosk.Tests;
 
 /// <summary>
-/// Watching the camera from the panel (T-483): FFmpeg gives small JPEGs
-/// beside the recording; they leave the kiosk only while somebody watches;
+/// Watching the camera from the panel (T-483): FFmpeg gives the live view as
+/// H.264 fragments beside the recording (T-507); they leave the kiosk only
+/// while somebody watches;
 /// the recorded minutes the panel asks for are sent, only those of the span.
 /// </summary>
 public sealed class CameraViewingTests : IDisposable
@@ -26,17 +27,19 @@ public sealed class CameraViewingTests : IDisposable
     private readonly TestClock _clock = new(Start);
 
     [Fact]
-    public void Ffmpeg_also_gives_small_jpegs_twice_a_second_on_its_output()
+    public void Ffmpeg_also_gives_the_live_view_as_h264_fragments_on_its_output()
     {
         var settings = new KioskCameraSettings(KioskCameraSettings.Activity, 2, 20, "1280x720", 10, "cam-test", PublicKey);
         var args = FfmpegCommand.Record(new CameraDevice("Cam", "dshow", "Logitech C270"), "libopenh264", settings, "out/seg-%Y%m%dT%H%M%S.mp4");
 
         var graph = args[args.ToList().IndexOf("-filter_complex") + 1];
-        graph.Should().Contain("split=2").And.Contain("fps=6,scale='min(1280,iw)':-2").And.Contain("mpdecimate=max=50");
+        graph.Should().Contain("split=2").And.Contain("[small]scale='min(1280,iw)':-2,format=yuv420p[live]").And.Contain("mpdecimate=max=50");
 
-        // The recording first, as before; then the frames, on standard output.
-        args.Should().ContainInOrder("-map", "[rec]", "-c:v", "libopenh264", "out/seg-%Y%m%dT%H%M%S.mp4", "-map", "[live]", "-c:v", "mjpeg", "-q:v", "4");
-        args.Should().EndWith(["-f", "image2pipe", "pipe:1"]);
+        // The recording first, as before; then the live video at the camera's
+        // rate, a key frame and a fragment every second, on standard output (T-507).
+        args.Should().ContainInOrder("-map", "[rec]", "-c:v", "libopenh264", "out/seg-%Y%m%dT%H%M%S.mp4", "-map", "[live]", "-c:v", "libopenh264", "-b:v", "1020k", "-g", "10");
+        args.Should().EndWith(["-f", "mp4", "-movflags", "+frag_keyframe+empty_moov+default_base_moof", "-flush_packets", "1", "pipe:1"]);
+        args.Should().NotContain("mjpeg");
     }
 
     [Fact]
@@ -57,68 +60,197 @@ public sealed class CameraViewingTests : IDisposable
         graph.Should().NotContain("mpdecimate").And.Contain("select='gt(scene,0.003)+isnan(prev_selected_t)+gte(t-prev_selected_t,5)'");
     }
 
-    [Fact]
-    public void The_jpegs_are_cut_one_by_one_however_the_bytes_arrive()
+    private static byte[] Box(string type, int size)
     {
-        byte[] first = [0xFF, 0xD8, 0xFF, 0xE0, 0x10, 0xFF, 0x00, 0x20, 0xFF, 0xD9];
-        byte[] second = [0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9];
-        byte[] stream = [0x00, 0x13, .. first, .. second, 0xFF, 0xD8, 0x05];
+        var box = new byte[size];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(box, (uint)size);
+        System.Text.Encoding.ASCII.GetBytes(type).CopyTo(box, 4);
+        box[^1] = (byte)size;
+        return box;
+    }
 
-        var splitter = new JpegFrameSplitter();
-        var frames = new List<byte[]>();
-        foreach (var chunk in stream.Chunk(3))
+    [Fact]
+    public void Ffmpegs_mp4_is_cut_into_its_header_and_fragments_however_the_bytes_arrive()
+    {
+        byte[] header = [.. Box("ftyp", 20), .. Box("moov", 30)];
+        byte[] first = [.. Box("moof", 24), .. Box("mdat", 40)];
+        byte[] second = [.. Box("moof", 25), .. Box("mdat", 41)];
+        byte[] stream = [.. header, .. first, .. Box("free", 9), .. second, .. Box("moof", 26)];
+
+        var splitter = new Mp4FragmentSplitter();
+        var pieces = new List<Mp4Piece>();
+        foreach (var chunk in stream.Chunk(7))
         {
-            frames.AddRange(splitter.Push(chunk));
+            pieces.AddRange(splitter.Push(chunk));
         }
 
-        frames.Should().HaveCount(2);
-        frames[0].Should().Equal(first);
-        frames[1].Should().Equal(second);
+        pieces.Select(piece => piece.IsHeader).Should().Equal(true, false, false);
+        pieces[0].Bytes.Should().Equal(header);
+        pieces[1].Bytes.Should().Equal(first);
+        pieces[2].Bytes.Should().Equal(second);
 
-        // The third, unfinished, comes with the next bytes.
-        splitter.Push([0x06, 0xFF, 0xD9]).Should().ContainSingle().Which.Should().Equal([0xFF, 0xD8, 0x05, 0x06, 0xFF, 0xD9]);
+        // The unfinished fragment comes with the next bytes.
+        splitter.Push(Box("mdat", 16)).Should().ContainSingle().Which.Bytes.Should().Equal([.. Box("moof", 26), .. Box("mdat", 16)]);
+
+        // Bytes that are not a box drop what was gathered; the next header starts again.
+        splitter.Push([0, 0, 0, 2, 1, 2, 3, 4]).Should().BeEmpty();
+        splitter.Push(header).Should().ContainSingle().Which.IsHeader.Should().BeTrue();
     }
 
     [Fact]
-    public async Task Live_frames_go_while_the_backend_says_somebody_watches_each_once()
+    public void The_feed_keeps_the_header_and_the_newest_seconds_and_a_new_header_starts_over()
     {
-        var frame = new CameraFrame([0xFF, 0xD8, 0xFF, 0xD9], Start);
-        var sent = 0;
-        var sender = new CameraLiveSender(
-            () => frame,
-            (_, _) =>
+        var feed = new CameraLiveFeed();
+        feed.Add(new Mp4Piece(false, [1]), Start);
+        feed.Newest.Should().BeNull("a fragment is nothing without its header");
+
+        feed.Add(new Mp4Piece(true, [9]), Start);
+        for (var i = 1; i <= 5; i++)
+        {
+            feed.Add(new Mp4Piece(false, [(byte)i]), Start.AddSeconds(i));
+        }
+
+        feed.After(null).Should().ContainSingle().Which.Sequence.Should().Be(5, "a panel starting gets the newest only");
+        feed.After(3).Select(fragment => fragment.Sequence).Should().Equal(4, 5);
+        feed.After(1).Should().HaveCount(CameraLiveFeed.Kept);
+
+        feed.Add(new Mp4Piece(true, [8]), Start.AddSeconds(6));
+        feed.Header.Should().Equal(8);
+        feed.Newest.Should().BeNull();
+    }
+
+    private sealed class LiveBackend
+    {
+        public List<(Guid Stream, long? Sequence)> Sent { get; } = [];
+
+        public int StopAfter { get; set; } = int.MaxValue;
+
+        public bool LoseHeaderOnce { get; set; }
+
+        public Task<LiveVideoAnswer> SendAsync(Guid stream, long? sequence, byte[] bytes, CancellationToken cancellationToken)
+        {
+            Sent.Add((stream, sequence));
+            if (Sent.Count >= StopAfter)
             {
-                sent++;
-                return Task.FromResult(sent < 3);
-            },
+                return Task.FromResult(new LiveVideoAnswer(false));
+            }
+
+            if (sequence is not null && LoseHeaderOnce)
+            {
+                LoseHeaderOnce = false;
+                return Task.FromResult(new LiveVideoAnswer(true, NeedHeader: true));
+            }
+
+            return Task.FromResult(new LiveVideoAnswer(true));
+        }
+    }
+
+    [Fact]
+    public async Task The_live_video_goes_header_first_each_fragment_once_while_somebody_watches()
+    {
+        var feed = new CameraLiveFeed();
+        feed.Add(new Mp4Piece(true, [9]), Start);
+        feed.Add(new Mp4Piece(false, [1]), Start);
+        var backend = new LiveBackend { StopAfter = 6, LoseHeaderOnce = false };
+        var ticks = 0;
+        var sender = new CameraLiveSender(
+            () => feed,
+            backend.SendAsync,
             _clock,
             NullLogger.Instance,
             (wait, _) =>
             {
-                // Half a second on: a new frame each time.
+                // A new fragment every other look.
                 _clock.Now += wait;
-                frame = frame with { At = _clock.Now };
+                if (++ticks % 2 == 0)
+                {
+                    feed.Add(new Mp4Piece(false, [(byte)ticks]), _clock.Now);
+                }
+
                 return Task.CompletedTask;
             });
 
         await sender.RunAsync(TestContext.Current.CancellationToken);
 
-        sent.Should().Be(3, "the third answer said nobody watches any more");
-        sender.IsRunning.Should().BeFalse();
+        backend.Sent.Select(sent => sent.Sequence).Should().Equal(null, 1, 2, 3, 4, 5);
+        backend.Sent.Should().OnlyContain(sent => sent.Stream == feed.Stream);
+        sender.IsRunning.Should().BeFalse("the sixth answer said nobody watches any more");
     }
 
     [Fact]
-    public async Task Without_frames_the_live_view_stops_on_its_own_and_sends_nothing_old()
+    public async Task The_header_goes_again_when_the_backend_lost_it_or_ffmpeg_started_over()
     {
-        var sent = 0;
-        var stale = new CameraFrame([0xFF, 0xD8, 0xFF, 0xD9], Start.AddMinutes(-1));
+        var feed = new CameraLiveFeed();
+        feed.Add(new Mp4Piece(true, [9]), Start);
+        feed.Add(new Mp4Piece(false, [1]), Start);
+        var backend = new LiveBackend { StopAfter = 7, LoseHeaderOnce = true };
+        var looks = 0;
         var sender = new CameraLiveSender(
-            () => stale,
-            (_, _) =>
+            () => feed,
+            backend.SendAsync,
+            _clock,
+            NullLogger.Instance,
+            (wait, _) =>
             {
-                sent++;
-                return Task.FromResult(true);
-            },
+                _clock.Now += wait;
+                if (++looks == 3)
+                {
+                    // FFmpeg restarted: a new stream.
+                    feed = new CameraLiveFeed();
+                    feed.Add(new Mp4Piece(true, [7]), _clock.Now);
+                }
+
+                feed.Add(new Mp4Piece(false, [(byte)looks]), _clock.Now);
+                return Task.CompletedTask;
+            });
+
+        await sender.RunAsync(TestContext.Current.CancellationToken);
+
+        // Header, fragment (lost header), header again, fragments, then the new stream's header.
+        backend.Sent.Select(sent => sent.Sequence).Should().StartWith([null, 1, null, 2]);
+        backend.Sent.Select(sent => sent.Stream).Distinct().Should().HaveCount(2);
+        backend.Sent.Last(sent => sent.Sequence is null).Stream.Should().Be(feed.Stream);
+    }
+
+    [Fact]
+    public async Task A_slow_line_skips_to_the_newest_fragment_rather_than_falling_behind()
+    {
+        var feed = new CameraLiveFeed();
+        feed.Add(new Mp4Piece(true, [9]), Start);
+        feed.Add(new Mp4Piece(false, [1]), Start);
+        var backend = new LiveBackend { StopAfter = 4 };
+        var sender = new CameraLiveSender(
+            () => feed,
+            backend.SendAsync,
+            _clock,
+            NullLogger.Instance,
+            (wait, _) =>
+            {
+                // Three fragments came while one was sent.
+                _clock.Now += wait;
+                for (var i = 0; i < 3; i++)
+                {
+                    feed.Add(new Mp4Piece(false, [2]), _clock.Now);
+                }
+
+                return Task.CompletedTask;
+            });
+
+        await sender.RunAsync(TestContext.Current.CancellationToken);
+
+        backend.Sent.Select(sent => sent.Sequence).Should().Equal(null, 1, 4, 7);
+    }
+
+    [Fact]
+    public async Task Without_video_the_live_view_stops_on_its_own_and_sends_nothing_old()
+    {
+        var feed = new CameraLiveFeed();
+        feed.Add(new Mp4Piece(true, [9]), Start.AddMinutes(-1));
+        feed.Add(new Mp4Piece(false, [1]), Start.AddMinutes(-1));
+        var backend = new LiveBackend();
+        var sender = new CameraLiveSender(
+            () => feed,
+            backend.SendAsync,
             _clock,
             NullLogger.Instance,
             (wait, _) =>
@@ -129,7 +261,7 @@ public sealed class CameraViewingTests : IDisposable
 
         await sender.RunAsync(TestContext.Current.CancellationToken);
 
-        sent.Should().Be(0);
+        backend.Sent.Should().BeEmpty();
         _clock.Now.Should().BeAfter(Start + CameraLiveSender.GiveUpWithoutFrames);
     }
 

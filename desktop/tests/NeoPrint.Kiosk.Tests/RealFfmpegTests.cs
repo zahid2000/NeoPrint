@@ -14,14 +14,14 @@ namespace NeoPrint.Kiosk.Tests;
 /// <summary>
 /// The camera's command line against a real FFmpeg (T-496), when one is given
 /// with <c>NEOPRINT_FFMPEG</c>: the test picture is recorded as the kiosk
-/// would, and the live frames come out beside it. Skipped otherwise.
+/// would, and the live video comes out beside it. Skipped otherwise.
 /// </summary>
 public sealed class RealFfmpegTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "neoprint-real-ffmpeg-" + Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public async Task The_kiosks_command_records_and_gives_live_frames_with_the_ffmpeg_it_has()
+    public async Task The_kiosks_command_records_and_gives_the_live_video_with_the_ffmpeg_it_has()
     {
         var ffmpeg = Environment.GetEnvironmentVariable("NEOPRINT_FFMPEG");
         if (string.IsNullOrWhiteSpace(ffmpeg) || !File.Exists(ffmpeg))
@@ -41,12 +41,22 @@ public sealed class RealFfmpegTests : IDisposable
 
         using var process = host.Start(ffmpeg, args);
         await Task.Delay(TimeSpan.FromSeconds(5));
-        var frame = process.LatestFrame;
+        var live = process.Live;
+        var header = live?.Header;
+        var fragments = live?.After(0);
         process.Stop();
 
         process.ErrorTail.Should().BeEmpty();
-        frame.Should().NotBeNull("the live frames come out on standard output");
-        frame!.Jpeg[..2].Should().Equal(0xFF, 0xD8);
+        header.Should().NotBeNull("the live video comes out on standard output (T-507)");
+        System.Text.Encoding.ASCII.GetString(header!, 4, 4).Should().Be("ftyp");
+        fragments.Should().NotBeNullOrEmpty("a fragment a second");
+        fragments!.Should().OnlyContain(fragment => System.Text.Encoding.ASCII.GetString(fragment.Data, 4, 4) == "moof");
+
+        // For a look in a browser: NEOPRINT_LIVE_SAMPLE gets the header and the fragments as one file.
+        if (Environment.GetEnvironmentVariable("NEOPRINT_LIVE_SAMPLE") is { Length: > 0 } sample)
+        {
+            await File.WriteAllBytesAsync(sample, [.. header, .. fragments.SelectMany(fragment => fragment.Data)]);
+        }
         Directory.GetFiles(_root, "seg-*.mp4").Should().ContainSingle().Which.Should().Match(path => new FileInfo(path).Length > 10_000);
     }
 

@@ -126,9 +126,24 @@ Görüntü kioskun diskindən əlavə **fayl serverinə** də yazıla bilər.
 Admin → Kiosk → **"Kamera"** tabı (`camera.view` icazəsi). Hər baxış audit jurnalına yazılır.
 
 - **Canlı.**
-  - FFmpeg yazdığı görüntünü eyni zamanda kiçik JPEG kadrlar kimi də verir: saniyədə 6, eni ən çox 1280 piksel (kameranın verdiyindən böyük yox), JPEG keyfiyyəti 4. T-501-də 2 kadr / 640 piksel çox donurdu və kobud idi. Kiosk yeni kadrı hazır olan kimi göndərir, yalnız ən sonuncunu: xətt yavaşdırsa kadr azalır, keyfiyyət yox. Panel 100 ms-dən bir soruşur, eyni kadrı ikinci dəfə endirmir (`?after=`). Kadrlar FFmpeg-in standart çıxışına gedir və yalnız kioskun yaddaşında qalır, diskə yazılmır.
-  - "Canlı bax" basılanda kiosk hub-la xəbər alır və son kadrı saniyədə iki dəfə backend-ə göndərir.
-  - Backend yalnız son kadrı Redis-də 10 saniyə saxlayır.
+  - **Video axını (T-507).** FFmpeg yazdığı görüntünü eyni zamanda ikinci H.264 axını kimi verir:
+    - kameranın öz kadr sayı ilə (`Camera.Fps`, default 10);
+    - eni ən çox 1280 piksel;
+    - təxminən 1 Mbit/s (`Bitrate`-in "Medium"-u, 1280 × 10 kadr üçün 1020 kbit/s);
+    - saniyədə bir açar kadr, hər açar kadrda bir fMP4 fraqmenti.
+  - **Niyə JPEG-dən keçdik.** T-501-in JPEG kadrları (1280 px, keyfiyyət 4, saniyədə 6) kadr başına ~50–150 KB, yəni 3–8 Mbit/s yükləmə istəyirdi. Üstəlik hər kadr ayrıca sorğu idi. KSK-9002-də görüntü axıcı deyildi.
+  - **Kiosk tərəfi.**
+    - Axın FFmpeg-in standart çıxışına gedir. Kiosk onu başlığa (`ftyp` + `moov`) və fraqmentlərə (`moof` + `mdat`) bölür.
+    - Yaddaşda yalnız son 3 saniyə qalır, diskə heç nə yazılmır.
+    - "Canlı bax" basılanda kiosk hub-la xəbər alır. Əvvəl başlığı, sonra hər fraqmenti hazır olan kimi göndərir (`POST kiosks/me/camera/live/video`).
+    - Xətt videodan yavaşdırsa, gözləyən fraqmentlər atılır və ən təzəsi gedir: görüntü geri qalmır, irəli tullanır.
+    - FFmpeg yenidən başlayanda yeni axın (yeni başlıq) olur.
+  - **Backend** başlığı və son 4 fraqmenti Redis-də saxlayır: fraqmentləri 10 saniyə, başlığı 10 dəqiqə.
+  - **Panel.**
+    - 250 ms-dən bir yenisini soruşur (`GET …/live/video?stream=&after=`). Başlayanda başlıq və ən təzə fraqment gəlir.
+    - Görüntü brauzerin `<video>`-sunda MediaSource ilə oynayır, gecikmə 1–3 saniyədir. 2.5 saniyədən çox geri qalanda ən təzə yerə keçir.
+    - Chrome-da kioskun FFmpeg build-indən (libopenh264) çıxan axınla yoxlanılıb: 9 saniyədə 90 kadr, 1280×720.
+  - **Köhnə kiosk versiyası** (m20.22 və əvvəlki) hələ JPEG kadr göndərir. Panel 3 saniyə video gözləyir, gəlməsə kadrları əvvəlki kimi göstərir (`live/frame`).
   - Panel kadr istəməyi dayandıranda (düymə, tabdan çıxmaq, səhifəni bağlamaq) 20 saniyə ərzində kiosk da dayanır.
   - Kimsə baxmırsa kioskdan heç nə getmir.
   - Kamera `Activity` rejimində də canlı görünür: FFmpeg həmişə işləyir, yalnız boş dəqiqələr saxlanmır.
@@ -139,8 +154,15 @@ Admin → Kiosk → **"Kamera"** tabı (`camera.view` icazəsi). Hər baxış au
   - Kiosk oflayndırsa sorğunu qoşulanda yerinə yetirir: hub hadisəsi gəlir, kiosk 2 dəqiqədən bir də özü yoxlayır. Sorğu 24 saat açıq qalır.
   - Backend dəqiqəni açır və panelə MP4 kimi verir. Açıq görüntü serverdə saxlanmır: müvəqqəti fayl ötürmə bitəndə silinir.
   - Dəqiqə bitəndə növbətisi özü başlayır. "Bu dəqiqəni yüklə" MP4 faylını endirir.
+  - **"Bütün aralığı yüklə (N dəqiqə)" (T-508)** aralığın bütün dəqiqələrini bir MP4 faylında verir.
+    - Panel dəqiqələri bir-bir alır, hər biri audit-ə ayrıca baxış kimi yazılır.
+    - Faylda başlıq bir dəfə yazılır. Hər dəqiqənin fraqmentləri əvvəlkinin bitdiyi yerdən davam edir (`tfdt` yenidən yazılır), nömrələr ardıcıl olur.
+    - Fərqli ölçü və ya kodlayıcı ilə yazılmış dəqiqəyə çatanda fayl orada bitir və panel bunu deyir.
+    - Yoxlanış: kioskun FFmpeg build-i ilə yazılmış 3 dəqiqə birləşdi. FFmpeg 38 kadrın hamısını xətasız oxudu, Chrome faylı ortasından başlayıb sona qədər oynatdı.
+  - **Vebdə oynamırdı (T-508).** Panelin CSP-sində `media-src` yox idi, ona görə `default-src 'self'` `blob:` videonu bloklayırdı ("Media load rejected by URL safety check"). Yüklənən fayl isə işləyirdi. İndi CSP-də `media-src 'self' blob:` var.
+  - **"Kioskdan gətir" (T-509).** Sorğu yalnız aralığı bütöv əhatə edəndə həmin aralığın sorğusu sayılır. Əvvəl qonşu aralığın "heç nə tapılmadı" cavabı yeni aralıqda da düyməni gizlədirdi. Tarix, saat və ya müddət dəyişəndə köhnə nəticə gizlənir, "Göstər" yeni aralığı soruşur.
 - **Trafik.**
-  - Canlı baxış saniyədə təxminən 25 KB-dır.
+  - Canlı baxış saniyədə təxminən 125 KB-dır (≈1 Mbit/s, 1280 px, 10 kadr). JPEG kadrlarla eyni keyfiyyət 3–8 Mbit/s idi.
   - Bir dəqiqəni gətirmək 1–8 MB-dır: keyfiyyətdən və hərəkətdən asılıdır.
 
 ## 2c. Sifarişdən və refund müraciətindən baxış (T-484)

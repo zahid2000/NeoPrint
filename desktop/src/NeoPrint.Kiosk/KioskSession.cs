@@ -297,11 +297,11 @@ public sealed class KioskSession
                 _logger);
             _ = RunGuardedAsync("camera archive", () => archive.RunAsync(token), token);
 
-            // Watching from the panel (T-483): live frames while somebody
-            // watches, and the recorded minutes the panel asks for.
+            // Watching from the panel (T-483): the live video while somebody
+            // watches (T-507), and the recorded minutes the panel asks for.
             var live = new CameraLiveSender(
-                () => camera.LatestFrame,
-                (jpeg, ct) => api.SendCameraFrameAsync(jpeg, ct),
+                () => camera.Live,
+                (stream, sequence, bytes, ct) => api.SendCameraVideoAsync(stream, sequence, bytes, ct),
                 _services.GetRequiredService<IClock>(),
                 _logger);
             var footage = new CameraFootageSender(

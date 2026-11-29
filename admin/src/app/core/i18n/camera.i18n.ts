@@ -43,6 +43,10 @@ export const cameraTranslations: PageTranslations = {
     'camera.player': 'Kamera görüntüsü',
     'camera.minuteList': 'Dəqiqələr',
     'camera.download': 'Bu dəqiqəni yüklə',
+    'camera.downloadSpan': 'Bütün aralığı yüklə ({{count}} dəqiqə)',
+    'camera.downloadSpanBuilding': 'Hazırlanır… {{done}} / {{count}}',
+    'camera.downloadSpanPartial':
+      'Faylda ilk {{count}} dəqiqə var: sonrakılar başqa ölçü ilə yazılıb, onları ayrıca yükləyin.',
   },
   en: {
     'kiosks.tabCamera': 'Camera',
@@ -86,6 +90,10 @@ export const cameraTranslations: PageTranslations = {
     'camera.player': 'Camera footage',
     'camera.minuteList': 'Minutes',
     'camera.download': 'Download this minute',
+    'camera.downloadSpan': 'Download the whole span ({{count}} min)',
+    'camera.downloadSpanBuilding': 'Preparing… {{done}} / {{count}}',
+    'camera.downloadSpanPartial':
+      'The file holds the first {{count}} minutes: the later ones were recorded at another size, download them one by one.',
   },
   ru: {
     'kiosks.tabCamera': 'Камера',
@@ -129,5 +137,9 @@ export const cameraTranslations: PageTranslations = {
     'camera.player': 'Запись камеры',
     'camera.minuteList': 'Минуты',
     'camera.download': 'Скачать эту минуту',
+    'camera.downloadSpan': 'Скачать весь интервал ({{count}} мин)',
+    'camera.downloadSpanBuilding': 'Готовится… {{done}} / {{count}}',
+    'camera.downloadSpanPartial':
+      'В файле первые {{count}} мин: следующие записаны в другом размере, скачайте их по одной.',
   },
 };

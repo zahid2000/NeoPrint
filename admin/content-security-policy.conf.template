@@ -7,4 +7,7 @@
 # has inline scripts of its own and sits behind its own login.
 # NEOPRINT_ERRORS_ORIGIN (T-478): GlitchTip, where the panel reports its
 # unhandled errors; empty when error tracking is off.
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${NEOPRINT_MAP_ORIGIN}; font-src 'self' data:; connect-src 'self' ${NEOPRINT_MAP_ORIGIN} ${NEOPRINT_ERRORS_ORIGIN}; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+# media-src blob: (T-508): the camera's recorded minutes and its live video
+# play from blobs the panel fetched with the admin's token; without it the
+# player stayed blank while the same file downloaded and played elsewhere.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${NEOPRINT_MAP_ORIGIN}; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' ${NEOPRINT_MAP_ORIGIN} ${NEOPRINT_ERRORS_ORIGIN}; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;

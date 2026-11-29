@@ -44,16 +44,17 @@ public sealed partial class KioskApiClient
         await SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>One live frame (T-483).</summary>
-    /// <returns>Whether somebody still watches.</returns>
-    public async Task<bool> SendCameraFrameAsync(byte[] jpeg, CancellationToken cancellationToken = default)
+    /// <summary>The live video (T-507): the stream's header with no <paramref name="sequence"/>, else one fragment.</summary>
+    public async Task<LiveVideoAnswer> SendCameraVideoAsync(Guid stream, long? sequence, byte[] bytes, CancellationToken cancellationToken = default)
     {
-        using var request = await CreateAuthenticatedRequestAsync(HttpMethod.Post, "api/kiosks/me/camera/live", cancellationToken)
-            .ConfigureAwait(false);
-        request.Content = new ByteArrayContent(jpeg);
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        var url = string.Create(CultureInfo.InvariantCulture, $"api/kiosks/me/camera/live/video?stream={stream}")
+            + (sequence is { } number ? string.Create(CultureInfo.InvariantCulture, $"&sequence={number}") : string.Empty);
 
-        return (await ReadAsync<LiveAnswer>(request, cancellationToken).ConfigureAwait(false)).Live;
+        using var request = await CreateAuthenticatedRequestAsync(HttpMethod.Post, url, cancellationToken).ConfigureAwait(false);
+        request.Content = new ByteArrayContent(bytes);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("video/mp4");
+
+        return await ReadAsync<LiveVideoAnswer>(request, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task SendSealedAsync(SealedSegment segment, string path, CancellationToken cancellationToken)
@@ -71,5 +72,4 @@ public sealed partial class KioskApiClient
         await SendAsync(request, cancellationToken).ConfigureAwait(false);
     }
 
-    private sealed record LiveAnswer(bool Live);
 }

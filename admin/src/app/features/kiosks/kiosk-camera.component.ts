@@ -1,4 +1,14 @@
-import { Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -15,9 +25,17 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { ErrorBannerComponent } from '../../shared/error-banner.component';
 import { TimePipe } from '../../shared/format.pipes';
 import { Problem, toProblem } from '../../shared/problem';
+import { LiveVideoPlayer } from './live-video';
+import { joinMinutes } from './mp4';
 
-/** The panel asks for the latest frame this often while watching live. */
+/** The panel asks for the latest frame this often while watching live (a kiosk that sends frames). */
 export const LIVE_POLL_MS = 100;
+
+/** The panel asks for the live video's new fragments this often; the kiosk makes one a second (T-507). */
+export const LIVE_VIDEO_POLL_MS = 250;
+
+/** No video for this long after "Canlı bax": the kiosk is an older version, and frames are asked for. */
+export const LIVE_FALLBACK_MS = 3000;
 
 /** No frame for this long: the kiosk is not sending. */
 export const LIVE_SILENT_MS = 6000;
@@ -77,13 +95,24 @@ const pad = (value: number): string => value.toString().padStart(2, '0');
       <section class="neo-card camera__card">
         <h3>{{ 'camera.liveTitle' | translate }}</h3>
         <div class="camera__frame" data-live>
-          @if (frameUrl(); as src) {
-            <img [src]="src" [alt]="'camera.liveAlt' | translate" />
-          } @else {
-            <span class="camera__idle">
-              <mat-icon aria-hidden="true">videocam</mat-icon>
-              {{ 'camera.liveIdle' | translate }}
-            </span>
+          <video
+            #liveVideo
+            muted
+            autoplay
+            playsinline
+            [hidden]="liveMode() !== 'video'"
+            [attr.aria-label]="'camera.liveAlt' | translate"
+            data-live-video
+          ></video>
+          @if (liveMode() !== 'video') {
+            @if (frameUrl(); as src) {
+              <img [src]="src" [alt]="'camera.liveAlt' | translate" />
+            } @else {
+              <span class="camera__idle">
+                <mat-icon aria-hidden="true">videocam</mat-icon>
+                {{ 'camera.liveIdle' | translate }}
+              </span>
+            }
           }
           @if (watching()) {
             <span class="camera__badge" role="status">
@@ -126,7 +155,7 @@ const pad = (value: number): string => value.toString().padStart(2, '0');
               type="date"
               name="date"
               [ngModel]="date()"
-              (ngModelChange)="date.set($event)"
+              (ngModelChange)="setDate($event)"
             />
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic">
@@ -136,12 +165,12 @@ const pad = (value: number): string => value.toString().padStart(2, '0');
               type="time"
               name="time"
               [ngModel]="time()"
-              (ngModelChange)="time.set($event)"
+              (ngModelChange)="setTime($event)"
             />
           </mat-form-field>
           <mat-form-field subscriptSizing="dynamic">
             <mat-label>{{ 'camera.duration' | translate }}</mat-label>
-            <mat-select [ngModel]="duration()" (ngModelChange)="duration.set($event)">
+            <mat-select [ngModel]="duration()" (ngModelChange)="setDuration($event)">
               @for (minutes of durations; track minutes) {
                 <mat-option [value]="minutes">{{
                   'camera.minutes' | translate: { count: minutes }
@@ -190,11 +219,38 @@ const pad = (value: number): string => value.toString().padStart(2, '0');
                 </mat-button-toggle>
               }
             </mat-button-toggle-group>
-            @if (videoUrl(); as url) {
-              <a mat-button class="camera__download" [href]="url" [download]="fileName()">
-                <mat-icon>download</mat-icon>
-                {{ 'camera.download' | translate }}
-              </a>
+            <div class="camera__downloads">
+              @if (videoUrl(); as url) {
+                <a mat-button [href]="url" [download]="fileName()">
+                  <mat-icon>download</mat-icon>
+                  {{ 'camera.download' | translate }}
+                </a>
+              }
+              @if (minutes().length > 1) {
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="spanBuilding() !== null"
+                  (click)="downloadSpan()"
+                  data-download-span
+                >
+                  <mat-icon>video_file</mat-icon>
+                  @if (spanBuilding() !== null) {
+                    {{
+                      'camera.downloadSpanBuilding'
+                        | translate: { done: spanBuilding(), count: minutes().length }
+                    }}
+                  } @else {
+                    {{ 'camera.downloadSpan' | translate: { count: minutes().length } }}
+                  }
+                </button>
+              }
+            </div>
+            @if (spanPartial(); as joined) {
+              <div class="neo-notice" role="status" data-span-partial>
+                <mat-icon aria-hidden="true">info</mat-icon>
+                <span>{{ 'camera.downloadSpanPartial' | translate: { count: joined } }}</span>
+              </div>
             }
           }
 
@@ -290,10 +346,15 @@ const pad = (value: number): string => value.toString().padStart(2, '0');
       overflow: hidden;
     }
 
-    .camera__frame img {
+    .camera__frame img,
+    .camera__frame video {
       width: 100%;
       height: 100%;
       object-fit: contain;
+    }
+
+    .camera__frame video[hidden] {
+      display: none;
     }
 
     .camera__idle {
@@ -354,8 +415,10 @@ const pad = (value: number): string => value.toString().padStart(2, '0');
       max-width: 960px;
     }
 
-    .camera__download {
-      align-self: flex-start;
+    .camera__downloads {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
     }
   `,
 })
@@ -385,6 +448,16 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
   readonly duration = signal<number>(15);
 
   readonly watching = signal(false);
+  /**
+   * How the kiosk sends its live view (T-507): video, or - an older kiosk -
+   * frames; unknown until the first of either comes.
+   */
+  readonly liveMode = signal<'unknown' | 'video' | 'jpeg'>('unknown');
+  private readonly liveVideo = viewChild<ElementRef<HTMLVideoElement>>('liveVideo');
+  private player: LiveVideoPlayer | null = null;
+  /** The live video's stream and last fragment the panel has. */
+  private liveStream: string | null = null;
+  private liveAfter: string | null = null;
   readonly frameUrl = signal<string | null>(null);
   readonly frameAt = signal<Date | null>(null);
   private readonly liveSince = signal<number>(0);
@@ -395,6 +468,10 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
   readonly playing = signal<string | null>(null);
   readonly videoUrl = signal<string | null>(null);
   private readonly fetchAskedAt = signal<number | null>(null);
+  /** Minutes fetched so far for "Bütün aralığı yüklə" (T-508); null when not building. */
+  readonly spanBuilding = signal<number | null>(null);
+  /** The joined file stopped early: how many minutes it holds. */
+  readonly spanPartial = signal<number | null>(null);
 
   private liveTimer: ReturnType<typeof setTimeout> | null = null;
   /** The shown frame's X-Frame-At: the next ask wants a newer one. */
@@ -436,6 +513,14 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
     const last = this.frameReceived() ?? this.liveSince();
     return this.now() - last > LIVE_SILENT_MS;
   });
+
+  /** "K-1042-20261128-1640-1655.mp4": the kiosk, the day, the first minute's start and the last one's end. */
+  private spanFileName(first: CameraMinute, last: CameraMinute): string {
+    const start = new Date(first.start);
+    const end = new Date(last.end);
+    const day = `${start.getFullYear()}${pad(start.getMonth() + 1)}${pad(start.getDate())}`;
+    return `${this.kioskCode()}-${day}-${pad(start.getHours())}${pad(start.getMinutes())}-${pad(end.getHours())}${pad(end.getMinutes())}.mp4`;
+  }
 
   readonly fileName = computed(() => {
     const minute = this.minutes().find((item) => item.id === this.playing());
@@ -486,6 +571,7 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
       return;
     }
     this.watching.set(true);
+    this.liveMode.set(LiveVideoPlayer.supported() ? 'unknown' : 'jpeg');
     this.liveSince.set(Date.now());
     this.now.set(Date.now());
     this.scheduleFrame(0);
@@ -502,6 +588,11 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
     this.frameAt.set(null);
     this.frameReceived.set(null);
     this.lastFrameAt = null;
+    this.player?.stop();
+    this.player = null;
+    this.liveStream = null;
+    this.liveAfter = null;
+    this.liveMode.set('unknown');
     // The kiosk stops at its next frame; a failure here only means it stops on its own.
     this.api.stopLive(this.kioskId()).subscribe({ error: () => undefined });
   }
@@ -531,6 +622,79 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
       this.problem.set(toProblem(error));
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /**
+   * The date, the time or the length changed (T-509): what is shown was for
+   * another span - its "Kioskdan gətir" would have asked for this one while
+   * saying the other's answer - so it goes until "Göstər".
+   */
+  setDate(value: string): void {
+    this.date.set(value);
+    this.forgetShown();
+  }
+
+  setTime(value: string): void {
+    this.time.set(value);
+    this.forgetShown();
+  }
+
+  setDuration(value: number): void {
+    this.duration.set(value);
+    this.forgetShown();
+  }
+
+  private forgetShown(): void {
+    this.clearFetchTimer();
+    this.fetchAskedAt.set(null);
+    this.shown.set(null);
+    this.spanPartial.set(null);
+    this.playing.set(null);
+    this.release(this.videoUrl());
+    this.videoUrl.set(null);
+  }
+
+  /**
+   * "Bütün aralığı yüklə" (T-508): every minute of the span fetched (each a
+   * look, audited as one) and joined into one MP4 that plays from start to end.
+   */
+  async downloadSpan(): Promise<void> {
+    const list = this.minutes();
+    if (list.length < 2 || this.spanBuilding() !== null) {
+      return;
+    }
+    this.spanBuilding.set(0);
+    this.spanPartial.set(null);
+    this.problem.set(null);
+    try {
+      const files: Uint8Array[] = [];
+      for (const minute of list) {
+        const bytes = await firstValueFrom(this.api.minuteBytes(this.kioskId(), minute.id));
+        if (this.destroyed) {
+          return;
+        }
+        files.push(new Uint8Array(bytes));
+        this.spanBuilding.set(files.length);
+      }
+      const { data, joined } = joinMinutes(files);
+      if (joined === 0) {
+        throw new Error('The minutes could not be joined.');
+      }
+      if (joined < list.length) {
+        this.spanPartial.set(joined);
+      }
+      const url = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = this.spanFileName(list[0], list[joined - 1]);
+      link.click();
+      // The browser has the file once the click is handled; the blob can go a little later.
+      setTimeout(() => this.release(url), 60_000);
+    } catch (error) {
+      this.problem.set(toProblem(error));
+    } finally {
+      this.spanBuilding.set(null);
     }
   }
 
@@ -585,29 +749,96 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
     this.liveTimer = setTimeout(() => void this.frame(), delay);
   }
 
+  /** The player the live video goes to; a test puts its own in. */
+  protected createPlayer(video: HTMLVideoElement): LiveVideoPlayer {
+    return new LiveVideoPlayer(video);
+  }
+
   private async frame(): Promise<void> {
     if (!this.watching() || this.destroyed) {
       return;
     }
     this.now.set(Date.now());
     try {
-      // Only a newer frame comes back (T-501): asking often costs nothing twice.
-      const response = await firstValueFrom(this.api.liveFrame(this.kioskId(), this.lastFrameAt));
-      if (response.status === 200 && response.body && this.watching()) {
-        const previous = this.frameUrl();
-        this.frameUrl.set(URL.createObjectURL(response.body));
-        this.release(previous);
-        const at = response.headers.get('X-Frame-At');
-        this.lastFrameAt = at;
-        this.frameAt.set(at ? new Date(at) : new Date());
-        this.frameReceived.set(Date.now());
+      if (this.liveMode() !== 'jpeg') {
+        const got = await this.videoStep();
+        // Nothing yet after a while: an older kiosk sends frames instead.
+        if (
+          !got &&
+          this.liveMode() === 'unknown' &&
+          Date.now() - this.liveSince() > LIVE_FALLBACK_MS &&
+          (await this.frameStep())
+        ) {
+          this.liveMode.set('jpeg');
+        }
+      } else {
+        await this.frameStep();
       }
     } catch {
-      // A missed frame: the next one is asked for; the silence notice says when it lasts.
+      // A missed fragment or frame: the next one is asked for; the silence notice says when it lasts.
     }
     if (this.watching() && !this.destroyed) {
-      this.scheduleFrame(LIVE_POLL_MS);
+      this.scheduleFrame(this.liveMode() === 'jpeg' ? LIVE_POLL_MS : LIVE_VIDEO_POLL_MS);
     }
+  }
+
+  /** The live video's next fragments (T-507); false when none came. */
+  private async videoStep(): Promise<boolean> {
+    const response = await firstValueFrom(
+      this.api.liveVideo(this.kioskId(), this.liveStream, this.liveAfter),
+    );
+    if (response.status !== 200 || !response.body || !this.watching()) {
+      return false;
+    }
+    const data = new Uint8Array(response.body);
+    const withHeader = response.headers.get('X-Live-Header') === '1';
+
+    if (withHeader) {
+      const video = this.liveVideo()?.nativeElement;
+      if (!video) {
+        return false;
+      }
+      this.player ??= this.createPlayer(video);
+      if (!(await this.player.start(data))) {
+        // This browser cannot play what the kiosk encodes: frames, if the kiosk sends any.
+        this.player.stop();
+        this.player = null;
+        this.liveMode.set('jpeg');
+        return false;
+      }
+    } else if (this.player) {
+      this.player.append(data);
+    } else {
+      // Fragments without the header they belong to: the header next time.
+      this.liveStream = null;
+      this.liveAfter = null;
+      return false;
+    }
+
+    this.liveStream = response.headers.get('X-Live-Stream');
+    this.liveAfter = response.headers.get('X-Live-Sequence');
+    this.liveMode.set('video');
+    const at = response.headers.get('X-Frame-At');
+    this.frameAt.set(at ? new Date(at) : new Date());
+    this.frameReceived.set(Date.now());
+    return true;
+  }
+
+  /** The newest frame of a kiosk that sends frames; false when none came. */
+  private async frameStep(): Promise<boolean> {
+    // Only a newer frame comes back (T-501): asking often costs nothing twice.
+    const response = await firstValueFrom(this.api.liveFrame(this.kioskId(), this.lastFrameAt));
+    if (response.status !== 200 || !response.body || !this.watching()) {
+      return false;
+    }
+    const previous = this.frameUrl();
+    this.frameUrl.set(URL.createObjectURL(response.body));
+    this.release(previous);
+    const at = response.headers.get('X-Frame-At');
+    this.lastFrameAt = at;
+    this.frameAt.set(at ? new Date(at) : new Date());
+    this.frameReceived.set(Date.now());
+    return true;
   }
 
   private scheduleRefresh(): void {

@@ -53,6 +53,13 @@ export class CameraApiService {
     return this.http.get(`${this.path(kioskId)}/footage/${minuteId}`, { responseType: 'blob' });
   }
 
+  /** One minute's bytes, to join with others into one file (T-508). */
+  minuteBytes(kioskId: string, minuteId: string): Observable<ArrayBuffer> {
+    return this.http.get(`${this.path(kioskId)}/footage/${minuteId}`, {
+      responseType: 'arraybuffer',
+    });
+  }
+
   startLive(kioskId: string): Observable<unknown> {
     return this.http.post(`${this.path(kioskId)}/live`, {});
   }
@@ -64,6 +71,23 @@ export class CameraApiService {
       responseType: 'blob',
       observe: 'response',
       ...(after ? { params: { after } } : {}),
+    });
+  }
+
+  /**
+   * The live video (T-507), fragmented MP4: the header and the newest fragment
+   * first (`X-Live-Header: 1`), then the fragments after `after` of `stream`.
+   * 204 while nothing newer came.
+   */
+  liveVideo(
+    kioskId: string,
+    stream: string | null,
+    after: string | null,
+  ): Observable<HttpResponse<ArrayBuffer>> {
+    return this.http.get(`${this.path(kioskId)}/live/video`, {
+      responseType: 'arraybuffer',
+      observe: 'response',
+      ...(stream && after ? { params: { stream, after } } : {}),
     });
   }
 

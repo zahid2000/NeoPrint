@@ -233,16 +233,17 @@ public static class FfmpegCommand
         // every few seconds, not ten a second - about a fifth of the disk.
         // At least one frame every five seconds is kept, so the time runs on.
         //
-        // The same picture also goes out as JPEGs on standard output (T-483,
-        // T-501): the panel's live view, never wider than the camera gives. The kiosk keeps
-        // only the latest in memory and sends it only while somebody watches.
+        // The same picture also goes out as video on standard output (T-483,
+        // T-507): the panel's live view, never wider than the camera gives.
+        // The kiosk keeps only its newest seconds in memory and sends them
+        // only while somebody watches.
         args.AddRange([
             "-filter_complex",
             string.Create(
                 CultureInfo.InvariantCulture,
                 $"[0:v]fps={fps},scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,split=2[full][small];"
                 + $"[full]{StillFilter(fps, mpdecimate)},format=yuv420p[rec];"
-                + $"[small]fps={LiveFramesPerSecond},scale='min({LiveWidth},iw)':-2,format=yuvj420p[live]"),
+                + $"[small]scale='min({LiveWidth},iw)':-2,format=yuv420p[live]"),
         ]);
 
         // The recording. No sound: only pictures are kept (docs/KIOSK_CAMERA.md).
@@ -277,8 +278,19 @@ public static class FfmpegCommand
             outputPattern,
         ]);
 
-        // The live frames: one JPEG after another on standard output.
-        args.AddRange(["-map", "[live]", "-an", "-c:v", "mjpeg", "-q:v", LiveQuality.ToString(CultureInfo.InvariantCulture), "-f", "image2pipe", "pipe:1"]);
+        // The live video (T-507): H.264 at the camera's own rate, a key frame
+        // every second and a fragment at each, so a panel that starts watching
+        // has a picture within a second and the next fragment follows it. JPEGs
+        // a frame at a time needed several times the line and froze on it.
+        var liveBitrate = Bitrate(Math.Min(width, LiveWidth), fps);
+        args.AddRange(["-map", "[live]", "-an", "-c:v", encoder]);
+        args.AddRange(encoder switch
+        {
+            "libx264" => ["-preset", "veryfast", "-tune", "zerolatency", "-profile:v", "baseline", "-b:v", Kbit(liveBitrate), "-maxrate", Kbit(liveBitrate), "-bufsize", Kbit(liveBitrate)],
+            _ => ["-b:v", Kbit(liveBitrate), "-maxrate", Kbit(liveBitrate)],
+        });
+        args.AddRange(["-g", Text(fps), "-force_key_frames", "expr:gte(t,n_forced*1)"]);
+        args.AddRange(["-f", "mp4", "-movflags", "+frag_keyframe+empty_moov+default_base_moof", "-flush_packets", "1", "pipe:1"]);
 
         return args;
     }
@@ -294,17 +306,8 @@ public static class FfmpegCommand
             ? string.Create(CultureInfo.InvariantCulture, $"mpdecimate=max={fps * StillSeconds}")
             : string.Create(CultureInfo.InvariantCulture, $"select='gt(scene,0.003)+isnan(prev_selected_t)+gte(t-prev_selected_t,{StillSeconds})'");
 
-    /// <summary>
-    /// The live view's frames a second (T-483; T-501: 2 froze). A slow line
-    /// sends fewer - the kiosk always sends its latest - never worse ones.
-    /// </summary>
-    public const int LiveFramesPerSecond = 6;
-
     /// <summary>The live view's widest (T-501: 640 was too coarse to see faces).</summary>
     public const int LiveWidth = 1280;
-
-    /// <summary>The live JPEGs' quality, FFmpeg's scale (2 best - 31 worst; T-501: 8 was blotchy).</summary>
-    public const int LiveQuality = 4;
 
     /// <summary>The longest a still picture goes without a frame, in seconds.</summary>
     public const int StillSeconds = 5;

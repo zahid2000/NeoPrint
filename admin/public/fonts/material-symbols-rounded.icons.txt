@@ -138,6 +138,7 @@ undo
 upload
 usb
 verified
+video_file
 video_library
 videocam
 videocam_off

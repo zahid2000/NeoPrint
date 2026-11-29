@@ -31,8 +31,8 @@ public interface IRecorderProcess : IDisposable
     /// <summary>The last lines FFmpeg wrote to standard error: why it stopped.</summary>
     string ErrorTail { get; }
 
-    /// <summary>The latest live frame FFmpeg gave (T-483), if any.</summary>
-    CameraFrame? LatestFrame => null;
+    /// <summary>The live video FFmpeg gives beside the recording (T-507), if any.</summary>
+    CameraLiveFeed? Live => null;
 
     void Stop();
 }
@@ -182,7 +182,7 @@ public sealed class SystemCameraHost : ICameraHost
         private readonly Queue<string> _tail = new();
         private readonly object _gate = new();
 
-        private CameraFrame? _latest;
+        private readonly CameraLiveFeed _live = new();
 
         public RecorderProcess(Process process)
         {
@@ -192,14 +192,14 @@ public sealed class SystemCameraHost : ICameraHost
 
             // Always read, whoever watches: FFmpeg stops recording when its
             // output is not taken.
-            _ = Task.Run(() => ReadFramesAsync(_process.StandardOutput.BaseStream));
+            _ = Task.Run(() => ReadVideoAsync(_process.StandardOutput.BaseStream));
         }
 
-        public CameraFrame? LatestFrame => Volatile.Read(ref _latest);
+        public CameraLiveFeed? Live => _live;
 
-        private async Task ReadFramesAsync(Stream output)
+        private async Task ReadVideoAsync(Stream output)
         {
-            var splitter = new JpegFrameSplitter();
+            var splitter = new Mp4FragmentSplitter();
             var buffer = new byte[65536];
 
             try
@@ -207,9 +207,9 @@ public sealed class SystemCameraHost : ICameraHost
                 int read;
                 while ((read = await output.ReadAsync(buffer).ConfigureAwait(false)) > 0)
                 {
-                    foreach (var jpeg in splitter.Push(buffer.AsSpan(0, read)))
+                    foreach (var piece in splitter.Push(buffer.AsSpan(0, read)))
                     {
-                        Volatile.Write(ref _latest, new CameraFrame(jpeg, DateTime.UtcNow));
+                        _live.Add(piece, DateTime.UtcNow);
                     }
                 }
             }
