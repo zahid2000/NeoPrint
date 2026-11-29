@@ -353,6 +353,14 @@
     }
   },
   "layoutPickAllPages": "Hamısı",
+  "layoutPickRange": "Səhifələr",
+  "layoutPickRangeHint": "Məsələn: 1,2,3-7",
+  "layoutPickRangeInvalid": "Səhifələri belə yazın: 1,2,3-7 (sənəddə {count} səhifə var)",
+  "@layoutPickRangeInvalid": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "layoutPickTooMany": "Bir tərtibata ən çox {max} şəkil və ya səhifə əlavə olunur, indi {count} seçilib — bəzilərini çıxarın.",
   "@layoutPickTooMany": {
     "placeholders": {

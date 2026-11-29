@@ -7,6 +7,7 @@ import 'package:neoprint/core/theme/app_theme.dart';
 import 'package:neoprint/features/files/file_models.dart';
 import 'package:neoprint/features/files/files_controller.dart';
 import 'package:neoprint/features/layout/layout_launcher.dart';
+import 'package:neoprint/features/layout/page_ranges.dart';
 import 'package:neoprint/l10n/app_localizations.dart';
 
 import 'files_screen_test.dart' show ListRepository;
@@ -104,6 +105,51 @@ void main() {
     await tester.tap(find.text('Davam et'));
     await tester.pumpAndSettle();
     expect(result(), isNull, reason: 'the button is off');
+  });
+
+  // T-517: pages written as a printer's dialog takes them, "1,2,3-7".
+  testWidgets('pages and ranges typed choose the chips, the chips write the '
+      'field, and a wrong one changes nothing', (tester) async {
+    final result = await pump(tester, [document('kitab.pdf', 10)]);
+
+    await tester.tap(find.text('kitab.pdf'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('layoutPages-kitab.pdf'));
+    expect(
+      tester.widget<TextField>(field).controller!.text,
+      '1-10',
+      reason: 'the ten pages chosen at first',
+    );
+
+    await tester.enterText(field, '1,2, 5-7');
+    await tester.pumpAndSettle();
+    expect(find.text('Səhifələr · 5 seçilib'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, '9'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '1-2,5-7,9');
+
+    await tester.enterText(field, '3-12');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sənəddə 10 səhifə var'), findsOneWidget);
+    expect(find.text('Səhifələr · 6 seçilib'), findsOneWidget);
+
+    await tester.tap(find.text('Davam et'));
+    await tester.pumpAndSettle();
+    expect(result()!.map((source) => source.page), [1, 2, 5, 6, 7, 9]);
+  });
+
+  test('page ranges are read and written as a printer dialog does', () {
+    expect(parsePageRanges('1,2,3-7', 10), {1, 2, 3, 4, 5, 6, 7});
+    expect(parsePageRanges(' 2 – 4 , 9 ', 10), {2, 3, 4, 9});
+    expect(parsePageRanges('7-3', 10), isNull);
+    expect(parsePageRanges('0', 10), isNull);
+    expect(parsePageRanges('11', 10), isNull);
+    expect(parsePageRanges('1,,2', 10), isNull);
+    expect(parsePageRanges('1-', 10), isNull);
+    expect(parsePageRanges('', 10), isNull);
+    expect(formatPageRanges([5, 1, 2, 3, 9, 10]), '1-3,5,9-10');
+    expect(formatPageRanges([4]), '4');
   });
 
   // T-450: a new file can be uploaded from the layout's file choice, the

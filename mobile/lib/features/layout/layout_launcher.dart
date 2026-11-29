@@ -26,6 +26,7 @@ import 'layout_editing.dart';
 import 'layout_editor_screen.dart';
 import 'layout_model.dart';
 import 'layout_repository.dart';
+import 'page_ranges.dart';
 
 /// Formats a layout takes as a picture as they are; anything else is used
 /// page by page (plan section 2.11: "PDF səhifələri şəkil kimi").
@@ -390,6 +391,61 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
   /// Files uploaded here and still being made ready: chosen when they are.
   final Set<String> _awaiting = {};
 
+  /// A document's pages written as "1,2,3-7" (T-517), by file.
+  final Map<String, TextEditingController> _ranges = {};
+
+  /// Files whose written pages are not a list of pages.
+  final Set<String> _badRanges = {};
+
+  @override
+  void dispose() {
+    for (final field in _ranges.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  /// The field for [file], showing [pages]; made when first shown.
+  TextEditingController _rangeField(UserFile file, Set<int> pages) =>
+      _ranges.putIfAbsent(
+        file.id,
+        () => TextEditingController(text: formatPageRanges(pages)),
+      );
+
+  /// The chips changed: the field says what is chosen now.
+  void _showRange(UserFile file) {
+    _badRanges.remove(file.id);
+    final field = _ranges[file.id];
+    final pages = _chosen[file.id];
+    if (pages == null) {
+      _forgetRange(file.id);
+    } else if (field != null) {
+      field.text = formatPageRanges(pages);
+    }
+  }
+
+  /// The file left the layout or changed: its field starts afresh next time.
+  /// Disposed after the frame, once the field it served is gone.
+  void _forgetRange(String id) {
+    _badRanges.remove(id);
+    final field = _ranges.remove(id);
+    if (field != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => field.dispose());
+    }
+  }
+
+  /// "1,2,3-7" typed: those pages are chosen; anything else changes nothing
+  /// and says how to write it.
+  void _typeRange(UserFile file, String text) => setState(() {
+    final pages = parsePageRanges(text, file.pageCount);
+    if (pages == null) {
+      _badRanges.add(file.id);
+      return;
+    }
+    _badRanges.remove(file.id);
+    _chosen[file.id] = pages;
+  });
+
   /// "Yeni fayl yüklə" (T-450): the files tab's ways in, without the scan
   /// and the new layout.
   Future<void> _upload() async {
@@ -434,6 +490,7 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
     if ((saved ?? false) && mounted) {
       setState(() {
         _chosen.remove(file.id);
+        _forgetRange(file.id);
         _awaiting.add(file.id);
       });
     }
@@ -448,6 +505,7 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
     if ((left ?? false) && mounted) {
       setState(() {
         _chosen.remove(file.id);
+        _forgetRange(file.id);
         _awaiting.add(file.id);
       });
     }
@@ -457,6 +515,7 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
       layoutImageExtensions.contains(file.extension);
 
   void _choose(UserFile file, bool on) => setState(() {
+    _forgetRange(file.id);
     if (!on) {
       _chosen.remove(file.id);
     } else if (_isImage(file)) {
@@ -480,6 +539,7 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
     } else {
       _chosen[file.id] = pages;
     }
+    _showRange(file);
   });
 
   void _toggleAll(UserFile file, bool all) => setState(() {
@@ -490,6 +550,7 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
     } else {
       _chosen.remove(file.id);
     }
+    _showRange(file);
   });
 
   int get _count =>
@@ -645,6 +706,22 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
                                             _togglePage(file, page),
                                       ),
                                   ],
+                                ),
+                                const SizedBox(height: Spacing.x3),
+                                TextField(
+                                  key: ValueKey('layoutPages-${file.id}'),
+                                  controller: _rangeField(file, pages),
+                                  keyboardType: TextInputType.datetime,
+                                  decoration: InputDecoration(
+                                    labelText: l10n.layoutPickRange,
+                                    hintText: l10n.layoutPickRangeHint,
+                                    errorText: _badRanges.contains(file.id)
+                                        ? l10n.layoutPickRangeInvalid(
+                                            file.pageCount,
+                                          )
+                                        : null,
+                                  ),
+                                  onChanged: (text) => _typeRange(file, text),
                                 ),
                               ],
                             ),
