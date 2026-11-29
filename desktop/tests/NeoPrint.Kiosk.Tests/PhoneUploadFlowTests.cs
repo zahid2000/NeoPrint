@@ -201,6 +201,33 @@ public sealed class PhoneUploadFlowTests : IDisposable
         flow.CancelPhoneCommand.Execute(null);
     }
 
+    [Fact]
+    public async Task The_files_from_the_phone_start_the_idle_clock_again_they_do_not_come_with_the_session_ending()
+    {
+        // "Çapa göndər" on the phone, and the kiosk showed "Sessiya bitir" with
+        // the files: the clock counted from the last touch, before the QR (T-516).
+        var (flow, kit) = await FlowAsync();
+        var shell = new MainWindowViewModel { Flow = flow, Screen = KioskScreen.Flow };
+        shell.Touched(DateTime.UtcNow - TimeSpan.FromMinutes(5));
+        await flow.StartPhoneUploadAsync();
+
+        var pdf = await File.ReadAllBytesAsync(kit.Pdf(1), TestContext.Current.CancellationToken);
+        kit.Backend.PhoneFiles.Add((Guid.NewGuid(), "bir.pdf", pdf));
+        kit.Backend.PhoneUploadStatus = "Sent";
+        await UntilAsync(() => flow.Stage == FlowStage.Incoming);
+
+        var idle = DateTime.UtcNow - shell.LastActivityUtc;
+        idle.Should().BeLessThan(TimeSpan.FromSeconds(10));
+        shell.UpdateIdleWarning(idle);
+        shell.ShowIdleWarning.Should().BeFalse();
+        shell.ResetIfIdle(idle, TimeSpan.FromSeconds(90), "az").Should().BeFalse();
+        flow.Stage.Should().Be(FlowStage.Incoming);
+
+        // Left untouched after that, the session still ends as it should.
+        shell.UpdateIdleWarning(TimeSpan.FromSeconds(70));
+        shell.ShowIdleWarning.Should().BeTrue();
+    }
+
     public void Dispose()
     {
         foreach (var kit in _kits)

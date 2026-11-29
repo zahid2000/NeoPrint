@@ -34,7 +34,6 @@ public sealed class KioskSession
     private readonly MainWindowViewModel _model;
     private readonly ILogger<KioskSession> _logger;
 
-    private DateTime _lastTouch = DateTime.UtcNow;
 
     public KioskSession(IServiceProvider services, MainWindowViewModel model)
     {
@@ -44,11 +43,7 @@ public sealed class KioskSession
     }
 
     /// <summary>Somebody touched the screen: the idle clock starts again.</summary>
-    public void Touch()
-    {
-        _lastTouch = DateTime.UtcNow;
-        _model.Touched(_lastTouch);
-    }
+    public void Touch() => _model.Touched(DateTime.UtcNow);
 
     /// <returns>True when the device was detached and enrollment has to start over.</returns>
     public async Task<bool> RunAsync(CancellationToken cancellationToken)
@@ -714,7 +709,7 @@ public sealed class KioskSession
         var limit = TimeSpan.FromSeconds(Math.Max(30, runtime.Configuration?.IdleResetSeconds ?? 90));
         _model.SetOrderIdleLimit(limit);
 
-        if (_model.ResetIfIdle(DateTime.UtcNow - _lastTouch, limit, runtime.Configuration?.DefaultLanguage))
+        if (_model.ResetIfIdle(DateTime.UtcNow - _model.LastActivityUtc, limit, runtime.Configuration?.DefaultLanguage))
         {
             _logger.LogInformation("Nobody touched the screen; the order and the language were reset.");
         }

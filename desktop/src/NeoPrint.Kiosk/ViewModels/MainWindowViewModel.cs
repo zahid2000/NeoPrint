@@ -636,11 +636,62 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     /// <summary><c>Kiosk.IdleResetSeconds</c> as the session last read it.</summary>
     public void SetOrderIdleLimit(TimeSpan limit) => _orderIdleLimit = limit;
 
+    /// <summary>
+    /// When the customer was last active: the last touch, or the moment a wait
+    /// ended (T-516). The one idle clock - the session resets by it too.
+    /// </summary>
+    public DateTime LastActivityUtc => _lastTouchUtc;
+
     /// <summary>Somebody touched the screen: the countdown, if any, goes away.</summary>
     public void Touched(DateTime utcNow)
     {
         _lastTouchUtc = utcNow;
         IdleSecondsLeft = 0;
+    }
+
+    /// <summary>
+    /// Stages where the customer waits on the kiosk or works on their phone, not
+    /// at the screen: no touch is expected there, so their time is not idleness.
+    /// </summary>
+    private static bool IsWaiting(FlowStage stage) =>
+        stage is FlowStage.Working or FlowStage.QrPayment or FlowStage.PhoneQr;
+
+    private FlowStage? _lastStage;
+
+    partial void OnFlowChanged(PrintFlowViewModel? oldValue, PrintFlowViewModel? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= OnFlowPropertyChanged;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += OnFlowPropertyChanged;
+        }
+
+        _lastStage = newValue?.Stage;
+    }
+
+    /// <summary>
+    /// A wait ends - the phone sent its files, a file is ready, a phone payment
+    /// is answered: the idle clock starts from now (T-516). It used to count
+    /// from the last touch, before the wait, so the files from the phone came
+    /// with "the session ends" already on the screen.
+    /// </summary>
+    private void OnFlowPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PrintFlowViewModel.Stage) || sender is not PrintFlowViewModel flow)
+        {
+            return;
+        }
+
+        if (_lastStage is { } previous && IsWaiting(previous) && !IsWaiting(flow.Stage))
+        {
+            Touched(DateTime.UtcNow);
+        }
+
+        _lastStage = flow.Stage;
     }
 
     /// <summary>
