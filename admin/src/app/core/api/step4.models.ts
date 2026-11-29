@@ -398,6 +398,8 @@ export interface SuspectedInvestigation {
     readonly job: {
       readonly id: string;
       readonly jobCode: string;
+      /** The kiosk it was printed on: its camera footage (T-484). */
+      readonly kioskId: string;
       readonly status: string;
       readonly fileName?: string;
       readonly selectedPages: number;

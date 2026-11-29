@@ -5,6 +5,9 @@ export const cameraTranslations: PageTranslations = {
   az: {
     'kiosks.tabCamera': 'Kamera',
     'camera.audited': 'Hər baxış audit jurnalına yazılır.',
+    'camera.footageLink': 'Kamera görüntüsü',
+    'camera.footageLinkHint':
+      'Kioskun həmin vaxtdan 5 dəqiqə əvvəlki görüntüsündən başlayır. Baxış audit jurnalına yazılır.',
     'camera.off': 'Bu kioskda kamera söndürülüb',
     'camera.offHint': '"Funksiya açarları" → kiosk_camera ilə bu kiosk üçün açılır.',
     'camera.loadFailedEffect': 'Kamera görüntüsü göstərilmir; kioskun işinə təsir etmir.',
@@ -44,6 +47,9 @@ export const cameraTranslations: PageTranslations = {
   en: {
     'kiosks.tabCamera': 'Camera',
     'camera.audited': 'Every look is written to the audit log.',
+    'camera.footageLink': 'Camera footage',
+    'camera.footageLinkHint':
+      "Starts five minutes before that time on the kiosk's camera. The look is written to the audit log.",
     'camera.off': "This kiosk's camera is turned off",
     'camera.offHint': 'Turn it on for this kiosk in "Feature flags" → kiosk_camera.',
     'camera.loadFailedEffect': "The camera footage is not shown; the kiosk's work is not affected.",
@@ -84,6 +90,9 @@ export const cameraTranslations: PageTranslations = {
   ru: {
     'kiosks.tabCamera': 'Камера',
     'camera.audited': 'Каждый просмотр записывается в журнал аудита.',
+    'camera.footageLink': 'Видео с камеры',
+    'camera.footageLinkHint':
+      'Начинается за пять минут до этого времени. Просмотр записывается в журнал аудита.',
     'camera.off': 'Камера этого киоска выключена',
     'camera.offHint': 'Включается для этого киоска в «Флаги функций» → kiosk_camera.',
     'camera.loadFailedEffect': 'Запись камеры не показывается; на работу киоска это не влияет.',

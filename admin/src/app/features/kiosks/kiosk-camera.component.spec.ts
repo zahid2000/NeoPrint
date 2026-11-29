@@ -96,6 +96,33 @@ describe('KioskCameraComponent', () => {
     expect(http.expectOne(`${base}/live`).request.method).toBe('DELETE');
   });
 
+  it('opened from an order: shows the quarter hour from five minutes before it at once (T-484)', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(KioskCameraComponent);
+    fixture.componentRef.setInput('kioskId', 'k-1');
+    fixture.componentRef.setInput('at', '2026-11-28T16:45:00Z');
+    fixture.detectChanges();
+
+    const first = http.expectOne((r) => r.url === `${base}/footage`);
+    expect(first.request.params.get('from')).toBe('2026-11-28T16:40:00.000Z');
+    expect(first.request.params.get('to')).toBe('2026-11-28T16:55:00.000Z');
+    first.flush(footage());
+    await tick();
+
+    // Without "Göstər": the same span is shown.
+    const shown = http.expectOne((r) => r.url === `${base}/footage`);
+    expect(shown.request.params.get('from')).toBe('2026-11-28T16:40:00.000Z');
+    shown.flush(footage({ minutes: [minute('m1', '2026-11-28T16:44:00Z')] }));
+    await tick();
+    http.expectOne(`${base}/footage/m1`).flush(new Blob([new Uint8Array([1])]));
+    await tick();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('[data-minute]').length).toBe(1);
+    fixture.destroy();
+  });
+
   it('plays the minutes on the server and offers to fetch the rest from the kiosk (T-483)', async () => {
     const { http, fixture, host } = await create(footage());
 

@@ -44,6 +44,18 @@ internal static class LegalDocumentDrafts
         şəkildə emal olunur və çapdan sonra dərhal silinir. Serverə yalnız metadata gedir.
         NeoPrint mobil tətbiqi ilə ödəsəniz, sənəd və qəbz hesabınıza əlavə olunur.
 
+        ## Telefondan kioska fayl göndərmə
+        Kioskun QR kodu ilə açılan səhifə hesab tələb etmir. Fayllar serverdə şifrəli
+        saxlanılır, yalnız həmin kioska verilir və kiosk götürən kimi, ən gec 30 dəqiqə
+        sonra silinir. Sənəd skanında kamera görüntüsü telefondan çıxmır.
+
+        ## Kioskda videomüşahidə
+        Kamerası olan kioskun üstündə "Videomüşahidə aparılır" lövhəsi olur, yazılış
+        gedəndə ekranda eyni nişan görünür. Məqsəd kioskun təhlükəsizliyi və çap
+        müraciətlərinin araşdırılmasıdır. Səs yazılmır. Görüntü kioskda şifrəli saxlanılır
+        (1–31 gün, default 2), şifrəli nüsxəsi fayl serverimizdə də qala bilər (default 30
+        gün). Yalnız icazəsi olan əməkdaşlar baxa bilər, hər baxış jurnala yazılır.
+
         ## Şəxsi sənəd skanları
         Şəxsiyyət vəsiqəsi, pasport və oxşar sənədlərin skanları həssas işarələnir,
         şifrələnir və default olaraq çapdan sonra avtomatik silinir. Bu davranışı hər

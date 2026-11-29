@@ -31,6 +31,9 @@ export const FETCH_SLOW_MS = 2 * 60 * 1000;
 /** The longest span the kiosk is asked for at once (the backend's limit). */
 export const MAX_FETCH_MINUTES = 60;
 
+/** Opened at a moment (T-484): the span starts this many minutes before it, and lasts the default quarter hour. */
+export const AROUND_MINUTES = 5;
+
 const pad = (value: number): string => value.toString().padStart(2, '0');
 
 /**
@@ -362,6 +365,11 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
   readonly kioskId = input.required<string>();
   /** For the downloaded file's name. */
   readonly kioskCode = input<string>('kiosk');
+  /**
+   * A moment to show (ISO), from an order or a refund (T-484): the span
+   * starts five minutes before it and the footage is asked for at once.
+   */
+  readonly at = input<string | null>(null);
 
   readonly durations = [5, 15, 30, 60] as const;
   readonly maxFetch = MAX_FETCH_MINUTES;
@@ -439,15 +447,22 @@ export class KioskCameraComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
-    // The last quarter of an hour by default.
-    const from = new Date(Date.now() - 15 * 60 * 1000);
+    // The last quarter of an hour by default; around the moment asked for when there is one.
+    const at = Date.parse(this.at() ?? '');
+    const from = new Date(
+      Number.isNaN(at) ? Date.now() - 15 * 60 * 1000 : at - AROUND_MINUTES * 60 * 1000,
+    );
     this.date.set(`${from.getFullYear()}-${pad(from.getMonth() + 1)}-${pad(from.getDate())}`);
     this.time.set(`${pad(from.getHours())}:${pad(from.getMinutes())}`);
 
     // Whether the camera is on at all: an empty minute's span answers it.
     try {
       const [start, end] = this.span();
-      this.footage.set(await firstValueFrom(this.api.footage(this.kioskId(), start, end)));
+      const first = await firstValueFrom(this.api.footage(this.kioskId(), start, end));
+      this.footage.set(first);
+      if (!Number.isNaN(at) && first.cameraOn) {
+        await this.show();
+      }
     } catch (error) {
       this.problem.set(toProblem(error));
     }

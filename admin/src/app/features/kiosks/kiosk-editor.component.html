@@ -631,10 +631,14 @@
       }
 
       @if (canCamera()) {
-        <mat-tab [label]="'kiosks.tabCamera' | translate">
+        <mat-tab #cameraTab [label]="'kiosks.tabCamera' | translate">
           <ng-template matTabContent>
             <section class="editor__tab">
-              <app-kiosk-camera [kioskId]="current.id" [kioskCode]="current.code" />
+              <app-kiosk-camera
+                [kioskId]="current.id"
+                [kioskCode]="current.code"
+                [at]="at() ?? null"
+              />
             </section>
           </ng-template>
         </mat-tab>

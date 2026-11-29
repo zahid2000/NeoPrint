@@ -187,6 +187,7 @@ Admin paneldə və kioskun qarşısında, ardıcıl:
 - [ ] Klaviaturada **Ctrl+Alt+Del**, **Windows** düyməsi, **Alt+Tab** — heç nə açılmır.
 - [ ] Kompüteri **söndürüb yandırın**: ekranda yenə yalnız NeoPrint açılır, kiosk paneldə **Online**.
 - [ ] Şəbəkə kabelini 1 dəqiqəlik çıxarın: kiosk "əlaqə yoxdur" deyir, kabel taxılanda özü qayıdır.
+- [ ] **Kamera varsa** (T-481, T-484): kioskun üstündə, müştərinin ekrana yaxınlaşmazdan əvvəl görəcəyi yerdə **"Videomüşahidə aparılır"** lövhəsi asılıb (az, en, ru). Lövhədə kameranın ikonu və NeoPrint-in əlaqə vasitəsi olsun. Lövhə yoxdursa `kiosk_camera` bu kiosk üçün açılmır. Kamera yazanda kioskun ekranında da eyni nişan görünür (`docs/KIOSK_CAMERA.md`).
 
 ## 9. Golden image — bir neçə eyni kiosk
 

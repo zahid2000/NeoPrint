@@ -39,6 +39,31 @@ Serverə yalnız metadata (səhifə sayı, format, məbləğ) göndərilir.
 İstisna: NeoPrint mobil tətbiqi ilə ödəsəniz, sənəd və qəbz sizin hesabınıza əlavə olunur —
 bu, ödəniş anında ekranda bildirilir.
 
+### Telefondan kioska fayl göndərmə
+
+Kioskun ekranındakı QR kodu oxuyanda açılan səhifə hesab tələb etmir. Göndərdiyiniz
+fayllar serverdə **şifrəli** saxlanılır, yalnız həmin kioska verilir və kiosk onları
+götürən kimi, ən gec isə **30 dəqiqə** sonra silinir. Link bir dəfəlikdir və 15 dəqiqə
+işləyir. "Sənədi skan et" seçimində kamera görüntüsü telefonunuzdan çıxmır — serverə
+yalnız hazır PDF göndərilir.
+
+## 3a. Kioskda videomüşahidə
+
+Bəzi kiosklarda kamera quraşdırılıb. Belə kioskun üstündə **"Videomüşahidə aparılır"**
+lövhəsi olur, yazılış gedən müddətdə isə kioskun ekranında eyni nişan görünür.
+
+- **Məqsəd:** kioskun təhlükəsizliyi (vandalizm, oğurluq) və "çap olmadı" kimi
+  müraciətlərin araşdırılması.
+- **Nə yazılır:** yalnız görüntü, **səs yazılmır**. Kiosk ayarına görə ya fasiləsiz, ya
+  da yalnız kioskda kimsə olanda.
+- **Harada saxlanılır:** görüntü kioskun diskində **şifrəli** saxlanılır və kiosk onu
+  özü aça bilmir. Görüntünün şifrəli nüsxəsi bizim fayl serverimizə də göndərilə bilər.
+- **Kim baxa bilər:** yalnız xüsusi icazəsi olan əməkdaşlarımız, admin paneldən. Hər
+  baxış jurnala yazılır. Görüntü yalnız müraciəti araşdırmaq, təhlükəsizlik hadisəsi və
+  ya qanunla tələb olunan hallarda istifadə olunur. Üçüncü tərəfə yalnız qanunla tələb
+  olunduqda verilir.
+- **Nə qədər saxlanılır:** bölmə 6-ya baxın.
+
 ## 4. Şəxsi sənəd skanları
 
 Şəxsiyyət vəsiqəsi, sürücülük vəsiqəsi, pasport kimi sənədlərin skanları **həssas**
@@ -68,6 +93,10 @@ işarələnir. Bu sənədlər üçün:
 | Hesab məlumatları | Hesab aktiv olduqca |
 | Maliyyə qeydləri (ödəniş, refund, fiskal çek) | Qanunla tələb olunan müddət — **anonimləşdirilmiş şəkildə** |
 | Analitika hadisələri | 180 gün |
+| Telefondan kioska göndərilən fayllar | Kiosk götürən kimi, ən gec 30 dəqiqə sonra silinir |
+| Kiosk kamerasının görüntüsü — kioskda | Admin ayarına görə 1–31 gün (default 2 gün) |
+| Kiosk kamerasının görüntüsü — fayl serverində | Admin ayarına görə 1–365 gün (default 30 gün) |
+| Müraciət üçün kioskdan gətirilmiş görüntü | 24 saat |
 
 ## 7. Hüquqlarınız
 

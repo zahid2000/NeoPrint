@@ -143,6 +143,16 @@ Admin → Kiosk → **"Kamera"** tabı (`camera.view` icazəsi). Hər baxış au
   - Canlı baxış saniyədə təxminən 25 KB-dır.
   - Bir dəqiqəni gətirmək 1–8 MB-dır: keyfiyyətdən və hərəkətdən asılıdır.
 
+## 2c. Sifarişdən və refund müraciətindən baxış (T-484)
+
+- **Harada:** sifarişin detalında və refund araşdırmasında (Pul → Şübhəli işlər) **"Kamera görüntüsü"** düyməsi var. Yalnız `camera.view` və `kiosks.view` icazəsi olan görür.
+- **Nə edir:** kioskun səhifəsini "Kamera" tabında açır: `/kiosks/{id}?tab=camera&at=<vaxt>`. Vaxt işin ilk çap cəhdinin başlanğıcıdır, cəhd yoxdursa sifarişin yaradılma vaxtıdır. Göstərilən aralıq o vaxtdan 5 dəqiqə əvvəl başlayır və 15 dəqiqə davam edir. Görüntü dərhal yüklənir. Serverdə olmayan dəqiqələr üçün "Kioskdan gətir" əvvəlki kimidir.
+- **Audit:** baxış, adi baxış kimi, hər dəqiqə üçün audit jurnalına yazılır. Ayrıca backend endpoint-i yoxdur.
+- **Hüquqi mətnlər:**
+  - Məxfilik siyasətinə §3a "Kioskda videomüşahidə" bölməsi və saxlama cədvəlinə kamera sətirləri əlavə olundu (`docs/legal/PRIVACY_POLICY.az.md`, seed qaralaması da). Mətn qaralamadır, hüquqşünas yoxlamalıdır.
+  - Mövcud bazada dərc olunmuş versiya özü dəyişmir: admin → "Hüquqi sənədlər"də yeni versiya dərc olunmalıdır.
+  - Lövhə tələbi: `docs/KIOSK_SETUP.md` §8.
+
 ## 3. Nəzarət
 
 - **Telemetriya** `camera` qrupu ilə gəlir: açıqdır, kamera tapılıb, yazır, rejim, səbəb,
@@ -166,7 +176,7 @@ Admin → Kiosk → **"Kamera"** tabı (`camera.view` icazəsi). Hər baxış au
     `C:\Program Files\NeoPrint\ffmpeg\` qovluğuna açır.
   - Masaüstü tətbiqlərinə kamera icazəsi verilir (`ConsentStore\webcam` = `Allow`).
 - **Lövhə:** kamera açılan kioskun üstündə "Videomüşahidə aparılır" lövhəsi olmalıdır
-  (M3-də quraşdırma sənədinə əlavə olunur).
+  (`docs/KIOSK_SETUP.md` §8, son yoxlama siyahısı).
 
 ## 4a. FFmpeg-i Agent özü quraşdırır (T-496)
 

@@ -20,6 +20,7 @@ import { HubEvents } from '../../core/realtime/hub-events';
 import { liveRefresh } from '../../core/realtime/live-refresh';
 import { confirmAction } from '../../shared/confirm.dialog';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { CameraLinkComponent } from '../../shared/camera-link.component';
 import { ErrorBannerComponent } from '../../shared/error-banner.component';
 import { DateTimePipe, MoneyPipe } from '../../shared/format.pipes';
 import { NotifyService } from '../../shared/notify.service';
@@ -39,6 +40,7 @@ import { TabArrowsDirective } from '../../shared/tab-arrows.directive';
 @Component({
   selector: 'app-suspected',
   imports: [
+    CameraLinkComponent,
     FormsModule,
     MatButtonModule,
     MatFormFieldModule,
@@ -195,6 +197,8 @@ import { TabArrowsDirective } from '../../shared/tab-arrows.directive';
                 }
               </div>
 
+              <app-camera-link [kioskId]="inv.detail.job.kioskId" [at]="cameraMoment(inv.detail)" />
+
               <h3 class="neo-caption">{{ 'suspected.attempts' | translate }}</h3>
               @for (a of inv.detail.attempts ?? []; track a.number) {
                 <p class="money__item">
@@ -341,6 +345,11 @@ export class SuspectedComponent implements OnInit {
   readonly problem = signal<Problem | null>(null);
 
   readonly claims = signal<readonly Claim[]>([]);
+
+  /** When the camera is looked at for this job (T-484): its first print, or when it was placed. */
+  cameraMoment(detail: SuspectedInvestigation['detail']): string {
+    return detail.attempts?.find((attempt) => attempt.startedAt)?.startedAt ?? detail.job.createdAt;
+  }
   readonly claimTotal = signal(0);
   readonly claimPage = signal(1);
   readonly claimStatus = signal<string | null>('Open');

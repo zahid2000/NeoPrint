@@ -11,6 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { AdminApiService } from '../../core/api/admin-api.service';
 import { PrintAttempt, PrintJobDetail, cancellableStatuses } from '../../core/api/step3.models';
 import { Permissions } from '../../core/auth/auth.models';
+import { CameraLinkComponent } from '../../shared/camera-link.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { AdminHubService } from '../../core/realtime/admin-hub.service';
 import { liveRefresh } from '../../core/realtime/live-refresh';
@@ -32,6 +33,7 @@ import { HubEvents } from '../../core/realtime/hub-events';
 @Component({
   selector: 'app-print-job-detail',
   imports: [
+    CameraLinkComponent,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -96,6 +98,7 @@ import { HubEvents } from '../../core/realtime/hub-events';
                 <dd>{{ current.job.finishedAt | dateTime }}</dd>
               }
             </dl>
+            <app-camera-link [kioskId]="current.job.kioskId" [at]="cameraMoment(current)" />
 
             <h3>{{ 'jobs.optionsTitle' | translate }}</h3>
             <dl class="detail__facts">
@@ -331,6 +334,11 @@ export class PrintJobDetailComponent {
   readonly attempts = computed(() => this.detail()?.attempts ?? []);
 
   readonly canOpenKiosk = computed(() => this.auth.can(Permissions.kiosksView));
+
+  /** When the camera is looked at for this order (T-484): its first print, or when it was placed. */
+  cameraMoment(detail: PrintJobDetail): string {
+    return detail.attempts?.find((attempt) => attempt.startedAt)?.startedAt ?? detail.job.createdAt;
+  }
 
   readonly canCancel = computed(() => {
     const status = this.detail()?.job.status;

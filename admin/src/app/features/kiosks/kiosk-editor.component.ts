@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,7 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
-import { MatTabsModule } from '@angular/material/tabs';
+import { MatTab, MatTabGroup, MatTabsModule } from '@angular/material/tabs';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -112,6 +112,14 @@ export class KioskEditorComponent implements OnInit {
 
   /** From the route: absent on /kiosks/new. */
   readonly id = input<string | undefined>(undefined);
+
+  /** Query parameters (T-484): `?tab=camera&at=<ISO>` opens the camera tab at that moment. */
+  readonly tab = input<string | undefined>(undefined);
+  readonly at = input<string | undefined>(undefined);
+
+  private readonly tabGroup = viewChild(MatTabGroup);
+  private readonly cameraTab = viewChild<MatTab>('cameraTab');
+  private openedAsked = false;
 
   readonly languages = supportedLanguages;
 
@@ -290,6 +298,22 @@ export class KioskEditorComponent implements OnInit {
       events: [HubEvents.kioskStatusChanged],
       accepts: (_event, payload) => mine(payload),
       reload: () => this.refreshState(),
+    });
+
+    // The tab asked for in the link, once the tabs are there (they come with the kiosk).
+    effect(() => {
+      const group = this.tabGroup();
+      const camera = this.cameraTab();
+      if (this.openedAsked || this.tab() !== 'camera' || !group || !camera) {
+        return;
+      }
+      this.openedAsked = true;
+      setTimeout(() => {
+        const index = group._tabs.toArray().indexOf(camera);
+        if (index >= 0) {
+          group.selectedIndex = index;
+        }
+      });
     });
   }
 
