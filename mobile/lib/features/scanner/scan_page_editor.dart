@@ -372,7 +372,7 @@ class _CropViewState extends State<_CropView> {
   }
 }
 
-/// Darkens everything outside the crop and draws its sides (T-476).
+/// Darkens everything outside the crop (T-476); the sides are not drawn (T-513).
 class _ShadePainter extends CustomPainter {
   const _ShadePainter(this.picture, this.corners);
 
@@ -390,18 +390,12 @@ class _ShadePainter extends CustomPainter {
       ..addRect(picture)
       ..addPath(shape, Offset.zero);
 
-    canvas
-      ..drawPath(
-        outside,
-        Paint()..color = LightPalette.neutral900.withValues(alpha: 0.5),
-      )
-      ..drawPath(
-        shape,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = LightPalette.brand500,
-      );
+    // No line along the sides (T-513): the shape shows by its round points
+    // and the shade around it, as in the upload page's scan (T-510).
+    canvas.drawPath(
+      outside,
+      Paint()..color = LightPalette.neutral900.withValues(alpha: 0.5),
+    );
   }
 
   @override
