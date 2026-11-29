@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -139,15 +140,59 @@ void main() {
     expect(result()!.map((source) => source.page), [1, 2, 5, 6, 7, 9]);
   });
 
+  // T-518: the keyboard has "," and "-", only those go in, and a range half
+  // typed is not called wrong.
+  testWidgets('the pages field takes digits, commas and dashes, and waits for '
+      'a range being typed', (tester) async {
+    await pump(tester, [document('kitab.pdf', 10)]);
+    await tester.tap(find.text('kitab.pdf'));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('layoutPages-kitab.pdf'));
+
+    final keyboard = tester.widget<TextField>(field).keyboardType;
+    expect(keyboard, pageRangeKeyboard());
+    expect(keyboard, isNot(TextInputType.datetime), reason: 'no comma there');
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(pageRangeKeyboard(), TextInputType.datetime);
+    debugDefaultTargetPlatformOverride = null;
+
+    await tester.enterText(field, '2,4-');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sənəddə 10 səhifə var'), findsNothing);
+    expect(find.text('Səhifələr · 10 seçilib'), findsOneWidget);
+
+    await tester.enterText(field, '2,4-6');
+    await tester.pumpAndSettle();
+    expect(find.text('Səhifələr · 4 seçilib'), findsOneWidget);
+
+    await tester.enterText(field, 'a2 b3');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, '2 3');
+    expect(find.text('Səhifələr · 2 seçilib'), findsOneWidget);
+  });
+
   test('page ranges are read and written as a printer dialog does', () {
     expect(parsePageRanges('1,2,3-7', 10), {1, 2, 3, 4, 5, 6, 7});
     expect(parsePageRanges(' 2 – 4 , 9 ', 10), {2, 3, 4, 9});
     expect(parsePageRanges('7-3', 10), isNull);
     expect(parsePageRanges('0', 10), isNull);
     expect(parsePageRanges('11', 10), isNull);
-    expect(parsePageRanges('1,,2', 10), isNull);
     expect(parsePageRanges('1-', 10), isNull);
     expect(parsePageRanges('', 10), isNull);
+    expect(parsePageRanges(',', 10), isNull);
+    expect(parsePageRanges('1a', 10), isNull);
+    // T-518: what a keyboard without a comma or a hyphen gives reads alike.
+    expect(parsePageRanges('1,,2,', 10), {1, 2});
+    expect(parsePageRanges('1 3 5-7', 10), {1, 3, 5, 6, 7});
+    expect(parsePageRanges('1.3;5', 10), {1, 3, 5});
+    expect(parsePageRanges('2 − 4, 6—7, 8‒9', 10), {2, 3, 4, 6, 7, 8, 9});
+    expect(isUnfinishedPageRange('1,3-'), isTrue);
+    expect(isUnfinishedPageRange('1,3– '), isTrue);
+    expect(isUnfinishedPageRange('1,3-5'), isFalse);
+    expect(
+      '1a,b2-3x'.split('').where(pageRangeCharacters.hasMatch).join(),
+      '1,2-3',
+    );
     expect(formatPageRanges([5, 1, 2, 3, 9, 10]), '1-3,5,9-10');
     expect(formatPageRanges([4]), '4');
   });

@@ -1,15 +1,31 @@
 /// Pages written the way a printer's dialog takes them (T-517): "1,2,3-7".
 library;
 
+/// What may be typed into a pages field (T-518): digits, the separators and
+/// every dash a phone keyboard may give.
+final pageRangeCharacters = RegExp(r'[0-9,;.\s\-–—−‒]');
+
+/// Any dash a keyboard gives for a range: "-", "–", "—", "−", "‒".
+final _dash = RegExp(r'\s*[\-–—−‒]\s*');
+
+/// Between pages and ranges: a comma, or what a keyboard without one gives
+/// instead - a semicolon, a full stop or a space (T-518).
+final _separator = RegExp(r'[,;.\s]+');
+
 /// The pages [text] names, or null when it is not a list of pages and ranges
-/// within 1..[pageCount]. Spaces are ignored; a range may use an en dash.
+/// within 1..[pageCount]. "1,2,3-7", "1 3 5-7", "1.3–5" and "1, 2, 3 - 7"
+/// all read alike; a separator left at the end (while typing) is ignored.
 Set<int>? parsePageRanges(String text, int pageCount) {
-  final cleaned = text.replaceAll(RegExp(r'\s'), '').replaceAll('–', '-');
-  if (cleaned.isEmpty) {
+  final parts = text
+      .replaceAll(_dash, '-')
+      .split(_separator)
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) {
     return null;
   }
   final pages = <int>{};
-  for (final part in cleaned.split(',')) {
+  for (final part in parts) {
     final match = RegExp(r'^(\d+)(?:-(\d+))?$').firstMatch(part);
     if (match == null) {
       return null;
@@ -25,6 +41,11 @@ Set<int>? parsePageRanges(String text, int pageCount) {
   }
   return pages;
 }
+
+/// True while a range is half written ("3-"): no error for it yet, and the
+/// choice stays as it was until the last page is typed.
+bool isUnfinishedPageRange(String text) =>
+    RegExp(r'[\-–—−‒]\s*$').hasMatch(text);
 
 /// [pages] written short, in order: {1, 2, 3, 5} is "1-3,5".
 String formatPageRanges(Iterable<int> pages) {

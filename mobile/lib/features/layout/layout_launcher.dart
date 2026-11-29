@@ -3,7 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart' show XFile;
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, compute, defaultTargetPlatform;
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
@@ -437,6 +439,10 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
   /// "1,2,3-7" typed: those pages are chosen; anything else changes nothing
   /// and says how to write it.
   void _typeRange(UserFile file, String text) => setState(() {
+    if (isUnfinishedPageRange(text)) {
+      _badRanges.remove(file.id);
+      return;
+    }
     final pages = parsePageRanges(text, file.pageCount);
     if (pages == null) {
       _badRanges.add(file.id);
@@ -711,7 +717,15 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
                                 TextField(
                                   key: ValueKey('layoutPages-${file.id}'),
                                   controller: _rangeField(file, pages),
-                                  keyboardType: TextInputType.datetime,
+                                  keyboardType: pageRangeKeyboard(),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(
+                                      pageRangeCharacters,
+                                    ),
+                                  ],
+                                  autocorrect: false,
+                                  enableSuggestions: false,
+                                  textInputAction: TextInputAction.done,
                                   decoration: InputDecoration(
                                     labelText: l10n.layoutPickRange,
                                     hintText: l10n.layoutPickRangeHint,
@@ -771,3 +785,11 @@ class _LayoutSourcesScreenState extends ConsumerState<LayoutSourcesScreen> {
     );
   }
 }
+
+/// The keyboard for a pages field (T-518): the digits with "," and "-" on it.
+/// Android's number pad with sign and decimal has both (Gboard: "–", ",",
+/// ".", space - checked on the emulator); the date pad there has no comma.
+/// iOS's decimal pad has no dash, its numbers-and-punctuation one has both.
+TextInputType pageRangeKeyboard() => defaultTargetPlatform == TargetPlatform.iOS
+    ? TextInputType.datetime
+    : const TextInputType.numberWithOptions(signed: true, decimal: true);
