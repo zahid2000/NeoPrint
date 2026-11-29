@@ -302,6 +302,8 @@
   // -------------------------------------------------------------------- UI
 
   var MAX_PAGES = 20;
+  /** The round marks on the found page's corners while aiming (T-510), CSS pixels. */
+  var CORNER_MARK_RADIUS = 12;
   var cvLoading = null;
 
   function loadScript(src) {
@@ -462,8 +464,12 @@
       return { scale: scale, x: (w - vw * scale) / 2, y: (h - vh * scale) / 2, width: w, height: h };
     }
 
+    function token(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
     function brand() {
-      return getComputedStyle(document.documentElement).getPropertyValue('--brand-500').trim();
+      return token('--brand-500');
     }
 
     function drawOutline() {
@@ -481,13 +487,20 @@
         if (i === 0) { g.moveTo(x, y); } else { g.lineTo(x, y); }
       });
       g.closePath();
-      g.lineWidth = 3;
-      g.strokeStyle = brand();
-      g.stroke();
-      g.globalAlpha = 0.15;
+      // No frame line (T-510): the page is tinted and its corners carry round marks, as in Adobe Scan.
+      g.globalAlpha = 0.2;
       g.fillStyle = brand();
       g.fill();
       g.globalAlpha = 1;
+      shown.forEach(function (p) {
+        g.beginPath();
+        g.arc(box.x + p.x * box.scale, box.y + p.y * box.scale, CORNER_MARK_RADIUS, 0, Math.PI * 2);
+        g.fillStyle = token('--neutral-0');
+        g.fill();
+        g.lineWidth = 4;
+        g.strokeStyle = brand();
+        g.stroke();
+      });
     }
 
     function detect() {
