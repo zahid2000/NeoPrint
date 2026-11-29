@@ -1345,7 +1345,14 @@
   },
   "POST api/kiosks/me/camera/live": {
     "response": {
-      "live": "bool"
+      "live": "bool",
+      "needHeader": "bool"
+    }
+  },
+  "POST api/kiosks/me/camera/live/video": {
+    "response": {
+      "live": "bool",
+      "needHeader": "bool"
     }
   },
   "POST api/kiosks/me/camera/requests/{}/done": {
