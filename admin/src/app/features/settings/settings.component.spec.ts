@@ -156,6 +156,32 @@ describe('SettingsComponent', () => {
     expect(component.value(component.settings()[0])).toBe('3');
   });
 
+  it('sends a number typed into a number box as text, as the server takes every value (T-506)', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const box = host.querySelector<HTMLInputElement>('input[name="Queue.DisplayLimit"]')!;
+
+    // The number box gives a number; typed back to what is stored, nothing is changed.
+    box.value = String(settings[0].value);
+    box.dispatchEvent(new Event('input'));
+    expect(component.hasChanges()).toBe(false);
+
+    box.value = '3';
+    box.dispatchEvent(new Event('input'));
+    const saved = component.save();
+
+    const request = backend.expectOne('/api/admin/settings');
+    expect(request.request.body).toEqual({ values: { 'Queue.DisplayLimit': '3' } });
+    request.flush([{ ...settings[0], value: '3', isDefault: false }, settings[1], settings[2]]);
+    await saved;
+
+    // An emptied box is sent as empty text, which the server refuses with its reason.
+    box.value = '';
+    box.dispatchEvent(new Event('input'));
+    expect(component.value(component.settings()[0])).toBe('');
+  });
+
   it('sends nothing when nothing changed', async () => {
     await component.save();
 
@@ -243,7 +269,11 @@ describe('SettingsComponent', () => {
       updatedBy: null,
     });
 
-    expect(component.choicesOf(word('Notification.MinSeverity'))).toEqual(['Critical', 'High', 'Medium']);
+    expect(component.choicesOf(word('Notification.MinSeverity'))).toEqual([
+      'Critical',
+      'High',
+      'Medium',
+    ]);
     expect(component.choicesOf(word('Privacy.SensitiveAutoDeleteDefault'))).toEqual([
       'Never',
       'AfterPrint',
@@ -253,7 +283,11 @@ describe('SettingsComponent', () => {
     ]);
     expect(component.choicesOf(word('Fiscal.TopUpReceiptMode'))).toEqual(['OnTopUp', 'OnService']);
     expect(component.choicesOf(word('Camera.Mode'))).toEqual(['Activity', 'Continuous']);
-    expect(component.choicesOf(word('Camera.Resolution'))).toEqual(['640x480', '1280x720', '1920x1080']);
+    expect(component.choicesOf(word('Camera.Resolution'))).toEqual([
+      '640x480',
+      '1280x720',
+      '1920x1080',
+    ]);
     expect(component.choicesOf(word('Fiscal.OnlineTerminalId'))).toBeNull();
   });
 

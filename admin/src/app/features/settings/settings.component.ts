@@ -139,7 +139,9 @@ export class SettingsComponent {
 
       if (this.auth.canAny([Permissions.storageManage])) {
         const providers = await firstValueFrom(this.api.listStorageProviders());
-        this.archiveTargets.set(providers.map((provider) => ({ id: provider.id, name: provider.name })));
+        this.archiveTargets.set(
+          providers.map((provider) => ({ id: provider.id, name: provider.name })),
+        );
       }
 
       this.settings.set(settings);
@@ -159,8 +161,14 @@ export class SettingsComponent {
     return this.value(setting) === 'true';
   }
 
-  set(setting: PlatformSetting, value: string): void {
-    this.draft.update((current) => ({ ...current, [setting.key]: value }));
+  /**
+   * A number box gives a number (or null when emptied), but every setting is
+   * kept and sent as text: a number in the request was refused as a whole, so
+   * no numeric setting could be saved (T-506).
+   */
+  set(setting: PlatformSetting, value: string | number | null): void {
+    const text = value === null || value === undefined ? '' : String(value);
+    this.draft.update((current) => ({ ...current, [setting.key]: text }));
   }
 
   setBool(setting: PlatformSetting, value: boolean): void {
