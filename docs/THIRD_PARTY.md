@@ -142,6 +142,12 @@ Birbaşa asılılıqlar (`admin/package.json`), versiyalar pinli.
 
 Material Symbols Rounded şrifti self-host edilib və istifadə olunan ikonlara subset edilib (`admin/scripts/icon-subset.mjs`).
 
+## Telefondan yükləmə səhifəsi (brauzerdə, paket deyil)
+
+| Fayl | Versiya | Lisenziya | İstifadə |
+|---|---|---|---|
+| OpenCV.js (`docs.opencv.org/4.10.0/opencv.js`, rəsmi build) | 4.10.0 | Apache-2.0 | Yükləmə səhifəsində sənəd skanı (T-505, `docs/PHONE_UPLOAD.md` §4): kənar tapma, perspektiv düzəltmə. Repoya qoyulmur: `backend/Dockerfile` endirir və SHA-256 ilə yoxlayır (`OPENCV_JS_SHA256`). API `/u/assets/opencv-4.10.0.js` ünvanında verir. Yalnız telefonun brauzerində, skan açılanda işləyir. Layihə sahibi 2026-11-29-da təsdiqləyib. PDF-i öz kodumuz yazır (`phone-scan.js`) |
+
 ---
 
 ## Öz kodumuzla yazılanlar (kitabxana əvəzinə)

@@ -87,6 +87,27 @@ RUN set -eux; \
     test -f /pdfium/lib/libpdfium.so
 
 # ---------------------------------------------------------------------------
+# Stage 2b — OpenCV.js for the phone upload page's document scan (T-505).
+#
+# The official build from docs.opencv.org (Apache-2.0), served by the API at
+# /u/assets/opencv-<version>.js and run only in the phone's browser. Checked
+# before it is used; tools/phone-scan-test reads the same pin.
+# ---------------------------------------------------------------------------
+FROM debian:bookworm-slim AS opencvjs
+
+ARG OPENCV_JS_VERSION=4.10.0
+ARG OPENCV_JS_SHA256=e9aa95159522347410aba2321a72b19a71764de737b29030a341439ab60ea724
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl; \
+    rm -rf /var/lib/apt/lists/*; \
+    mkdir -p /vendor; \
+    curl -fsSL -o "/vendor/opencv-${OPENCV_JS_VERSION}.js" \
+        "https://docs.opencv.org/${OPENCV_JS_VERSION}/opencv.js"; \
+    echo "${OPENCV_JS_SHA256}  /vendor/opencv-${OPENCV_JS_VERSION}.js" | sha256sum -c -
+
+# ---------------------------------------------------------------------------
 # Stage 3 — build the .NET application.
 # ---------------------------------------------------------------------------
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -160,6 +181,8 @@ RUN set -eux; \
 
 WORKDIR /app
 COPY --from=build --chown=neoprint:neoprint /app/publish ./
+# OpenCV.js for the phone upload page (T-505); without it the scan button is not shown.
+COPY --from=opencvjs /vendor/ ./vendor/
 
 USER neoprint
 

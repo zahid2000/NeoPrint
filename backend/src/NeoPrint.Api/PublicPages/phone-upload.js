@@ -1,7 +1,8 @@
 // The phone upload page (T-504, docs/PHONE_UPLOAD.md, docs/DESIGN_SYSTEM.md §5.7).
 // Opened from the kiosk's QR; nobody signs in. Everything it may do goes
 // through /api/phone-uploads/{key}: list, add, remove, send. No framework,
-// nothing loaded from elsewhere.
+// nothing loaded from elsewhere. "Sənədi skan et" (T-505) loads
+// phone-scan.js and OpenCV.js from this server only when tapped.
 (function () {
   'use strict';
 
@@ -27,6 +28,27 @@
       sentText: 'Çap seçimlərini və ödənişi kioskda edin. Bu səhifəni bağlaya bilərsiniz.',
       goneTitle: 'Bu link artıq işləmir',
       goneText: 'Vaxtı bitib, fayllar göndərilib və ya kiosk ləğv edib. Kioskda "Telefondan yüklə"yə yenidən toxunun.',
+      scan: 'Sənədi skan et',
+      scanLoading: 'Skaner hazırlanır…',
+      scanAim: 'Sənədi kameranın qarşısında tutun',
+      scanFound: 'Sənəd tapıldı — "Çək"ə toxunun',
+      scanShoot: 'Çək',
+      scanFinish: 'Bitir ({n} səhifə)',
+      scanClose: 'Bağla',
+      scanCloseConfirm: 'Çəkilmiş {n} səhifə silinəcək. Bağlamaq üçün yenidən toxunun.',
+      scanRetake: 'Yenidən çək',
+      scanSave: 'Saxla',
+      scanEditHint: 'Lazım olsa, dairələri sənədin künclərinə sürüşdürün',
+      scanBadShape: 'Künclər sənədin künclərində olmalıdır — dairəni sürüşdürün',
+      scanCorner: 'Künc {n} — sürüşdürün',
+      scanPage: 'Səhifə {n}',
+      scanRemovePage: 'Səhifəni sil: {n}',
+      scanMaxPages: 'Bir skanda ən çox {max} səhifə olar — "Bitir"ə toxunun',
+      scanBuilding: 'PDF hazırlanır…',
+      scanDenied: 'Kameraya icazə verilmədi — brauzerin ayarlarından icazə verin və ya "Fayl əlavə et" ilə şəkil seçin.',
+      scanNoCamera: 'Kamera tapılmadı — "Fayl əlavə et" ilə şəkil seçin.',
+      scanFailed: 'Skaner açılmadı — internet bağlantısını yoxlayıb yenidən cəhd edin və ya "Fayl əlavə et" ilə şəkil seçin.',
+      scanFileName: 'skan',
     },
     en: {
       title: 'Send your files to the kiosk',
@@ -49,6 +71,27 @@
       sentText: 'Choose the print options and pay at the kiosk. You can close this page.',
       goneTitle: 'This link no longer works',
       goneText: 'Its time ran out, the files were sent, or the kiosk cancelled. Tap "Upload from phone" on the kiosk again.',
+      scan: 'Scan a document',
+      scanLoading: 'Getting the scanner ready…',
+      scanAim: 'Hold the document in front of the camera',
+      scanFound: 'Document found — tap "Take"',
+      scanShoot: 'Take',
+      scanFinish: 'Finish ({n} pages)',
+      scanClose: 'Close',
+      scanCloseConfirm: 'The {n} pages taken will be deleted. Tap again to close.',
+      scanRetake: 'Take again',
+      scanSave: 'Keep',
+      scanEditHint: 'If needed, drag the circles onto the corners of the document',
+      scanBadShape: 'The corners must be on the corners of the document — drag a circle',
+      scanCorner: 'Corner {n} — drag',
+      scanPage: 'Page {n}',
+      scanRemovePage: 'Delete page {n}',
+      scanMaxPages: 'One scan has at most {max} pages — tap "Finish"',
+      scanBuilding: 'Making the PDF…',
+      scanDenied: 'The camera was not allowed — allow it in the browser settings or choose a picture with "Add a file".',
+      scanNoCamera: 'No camera found — choose a picture with "Add a file".',
+      scanFailed: 'The scanner did not open — check the internet connection and try again, or choose a picture with "Add a file".',
+      scanFileName: 'scan',
     },
     ru: {
       title: 'Отправьте файлы на киоск',
@@ -71,6 +114,27 @@
       sentText: 'Выберите параметры печати и оплатите на киоске. Эту страницу можно закрыть.',
       goneTitle: 'Эта ссылка больше не работает',
       goneText: 'Время вышло, файлы отправлены или киоск отменил. Снова нажмите «Загрузить с телефона» на киоске.',
+      scan: 'Сканировать документ',
+      scanLoading: 'Сканер готовится…',
+      scanAim: 'Держите документ перед камерой',
+      scanFound: 'Документ найден — нажмите «Снять»',
+      scanShoot: 'Снять',
+      scanFinish: 'Готово ({n} стр.)',
+      scanClose: 'Закрыть',
+      scanCloseConfirm: 'Снятые страницы ({n}) будут удалены. Нажмите ещё раз, чтобы закрыть.',
+      scanRetake: 'Переснять',
+      scanSave: 'Сохранить',
+      scanEditHint: 'При необходимости перетащите кружки на углы документа',
+      scanBadShape: 'Углы должны быть на углах документа — перетащите кружок',
+      scanCorner: 'Угол {n} — перетащите',
+      scanPage: 'Страница {n}',
+      scanRemovePage: 'Удалить страницу {n}',
+      scanMaxPages: 'В одном скане не больше {max} страниц — нажмите «Готово»',
+      scanBuilding: 'PDF создаётся…',
+      scanDenied: 'Доступ к камере не разрешён — разрешите его в настройках браузера или выберите изображение через «Добавить файл».',
+      scanNoCamera: 'Камера не найдена — выберите изображение через «Добавить файл».',
+      scanFailed: 'Сканер не открылся — проверьте интернет и повторите или выберите изображение через «Добавить файл».',
+      scanFileName: 'scan',
     },
   };
 
@@ -120,6 +184,7 @@
     $('title').textContent = t.title;
     $('loading').textContent = t.loading;
     $('add-label').textContent = t.add;
+    $('scan-label').textContent = t.scan;
     $('gone-title').textContent = t.goneTitle;
     $('gone-text').textContent = t.goneText;
     $('done-title').textContent = t.sentTitle;
@@ -202,6 +267,7 @@
     send.disabled = ready === 0 || state.busy > 0;
     $('send-why').textContent = state.busy > 0 ? t.sendWait : ready === 0 ? t.sendWhy : '';
     $('add').disabled = ready + state.busy >= state.session.maxFiles;
+    $('scan').disabled = $('add').disabled;
   }
 
   function upload(item) {
@@ -291,6 +357,38 @@
     addFiles(files);
   });
   $('send').addEventListener('click', send);
+
+  // The scan (T-505): offered when the server has OpenCV.js and the browser
+  // has a camera and WebAssembly; otherwise there is only "Fayl əlavə et".
+  var openCv = document.body.getAttribute('data-scan');
+  var canScan = !!openCv && typeof WebAssembly === 'object' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  var scanLoading = null;
+  $('scan').hidden = !canScan;
+  $('scan').addEventListener('click', function () {
+    if (!canScan || state.closed) { return; }
+    $('scan').disabled = true;
+    if (!scanLoading) {
+      scanLoading = new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = '/u/assets/phone-scan.js';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+      scanLoading.catch(function () { scanLoading = null; });
+    }
+    scanLoading.then(function () {
+      window.NeoPrintScan.open({
+        texts: t,
+        cvUrl: openCv,
+        onDone: function (file) { render(); addFiles([file]); },
+        onClose: function () { render(); },
+      });
+    }, function () {
+      render();
+      $('send-why').textContent = t.scanFailed;
+    });
+  });
 
   load();
 })();

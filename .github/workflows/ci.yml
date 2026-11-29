@@ -422,6 +422,11 @@ jobs:
       - name: Check the Grafana dashboards are generated
         run: node tools/monitoring/dashboards.mjs --check
 
+      # The phone upload page's document scan (T-505): its core against the
+      # OpenCV.js the API image pins (downloaded and checked by SHA-256).
+      - name: Check the document scan
+        run: node tools/phone-scan-test/check.mjs
+
   # --------------------------------------------------------------------
   # Licence policy
   # --------------------------------------------------------------------

@@ -588,8 +588,8 @@ Minimum: mobil və admin-də heç bir oxunmalı mətn 12 px-dən, kioskda 20 px-
   - Limit dolub: "Ən çox N fayl göndərmək olar".
   - Şəbəkə: "Yüklənmədi — internet bağlantısını yoxlayıb yenidən cəhd edin" + "Yenidən cəhd et".
 - **Skan (T-505):**
-  - Tam ekran kamera görüntüsü. Tapılan sənədin kənarları `--brand-500` xətti ilə göstərilir. Düymələr: "Çək" (dairəvi primary), "Bitir (N səhifə)".
-  - Çəkiləndə dörd küncü sürüşdürülə bilən düzəliş ekranı açılır: "Yenidən çək" / "Saxla".
+  - Tam ekran kamera görüntüsü `--neutral-900` fonda. Tapılan sənədin kənarları `--brand-500` xətti ilə göstərilir, yuxarıda vəziyyət mətni olur ("Sənədi kameranın qarşısında tutun" / "Sənəd tapıldı — "Çək"ə toxunun"). Düymələr: "Çək" (dairəvi primary, ölçüsü `--touch` × 1.5) və "Bitir (N səhifə)" (qaranlıq fonda şəffaf secondary, səhifə yoxdursa gizlidir). Sağ yuxarıda ✕ var: çəkilmiş səhifə varsa, birinci toxunuş xəbərdarlıq edir, ikinci toxunuş bağlayır.
+  - Çəkiləndə dörd küncü sürüşdürülə bilən düzəliş ekranı açılır: "Yenidən çək" / "Saxla". Künclər `--touch` ölçülü dairələrdir, ox düymələri ilə də hərəkət edir. Forma düzəldilə bilmirsə, xətt `--danger-500` olur, "Saxla" deaktivdir və səbəb yazılır.
   - Səhifələrin miniatürləri sıralanır və silinir. "Bitir" bir PDF yaradır və o, siyahıya fayl kimi düşür.
   - Kamera icazəsi yoxdursa: "Kameraya icazə verilmədi — brauzerin ayarlarından icazə verin və ya "Fayl əlavə et" ilə şəkil seçin".
 

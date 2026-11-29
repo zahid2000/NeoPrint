@@ -1025,6 +1025,12 @@ public sealed class KioskConfigTests
         (await shell.Content.ReadAsStringAsync()).Should().Contain("/u/assets/phone-upload.js");
         (await phone.GetStringAsync("/u/assets/phone-upload.js")).Should().Contain("/api/phone-uploads/");
 
+        // The scan (T-505): its script is served; without OpenCV.js on the server
+        // (only the image carries it) the page does not offer it at all.
+        (await phone.GetStringAsync("/u/assets/phone-scan.js")).Should().Contain("NeoPrintScan");
+        (await phone.GetAsync("/u/assets/" + NeoPrint.Api.PublicPages.PublicPhoneUploadPageController.OpenCvFileName)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await (await phone.GetAsync($"/u/{token}")).Content.ReadAsStringAsync()).Should().NotContain("data-scan");
+
         var page = $"/api/phone-uploads/{token}";
         (await phone.GetFromJsonAsync<JsonElement>(page)).GetProperty("status").GetString().Should().Be("Open");
         (await phone.GetAsync($"/api/phone-uploads/{new string('x', 22)}")).StatusCode.Should().Be(HttpStatusCode.Conflict, "an unknown key opens nothing");

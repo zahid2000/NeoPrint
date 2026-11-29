@@ -63,7 +63,10 @@ upload.{$NEOPRINT_HOST} {
 	}
 	@page path /u/* /api/phone-uploads/*
 	handle @page {
-		header Cache-Control "no-store"
+		# OpenCV.js for the scan (T-505) is 10 MB; compressed it is a third.
+		encode zstd gzip
+		# The API's own caching wins (OpenCV.js is kept a year by its versioned name).
+		header ?Cache-Control "no-store"
 		header Referrer-Policy "no-referrer"
 		header X-Robots-Tag "noindex"
 		reverse_proxy api:8080

@@ -45,5 +45,6 @@
   <ItemGroup>
     <!-- The phone upload page's script (T-504): served from the assembly, nothing loaded from elsewhere. -->
     <EmbeddedResource Include="PublicPages/phone-upload.js" LogicalName="NeoPrint.Api.PublicPages.phone-upload.js" />
+    <EmbeddedResource Include="PublicPages/phone-scan.js" LogicalName="NeoPrint.Api.PublicPages.phone-scan.js" />
   </ItemGroup>
 </Project>

@@ -8,19 +8,35 @@ namespace NeoPrint.Api.PublicPages;
 /// <c>upload.{host}/u/{key}</c>. A shell and its script; everything it shows
 /// comes from <c>/api/phone-uploads/{key}</c>, so the key is not looked up
 /// here and an unknown one learns nothing more than from the API.
+/// The document scan (T-505) is its own script with OpenCV.js, both loaded
+/// only when the scan is opened; the scan is offered only when OpenCV.js is
+/// on this server (the image puts it in <c>vendor/</c>).
 /// </summary>
 [ApiController]
 [AllowAnonymous]
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class PublicPhoneUploadPageController : ControllerBase
 {
-    private static readonly Lazy<string> Script = new(() =>
+    /// <summary>The OpenCV.js build the image carries (backend/Dockerfile, <c>OPENCV_JS_VERSION</c>).</summary>
+    public const string OpenCvFileName = "opencv-4.10.0.js";
+
+    private static readonly Lazy<string> Script = new(() => Resource("phone-upload.js"));
+
+    private static readonly Lazy<string> ScanScript = new(() => Resource("phone-scan.js"));
+
+    private static readonly Lazy<string?> OpenCvPath = new(() =>
     {
-        using var stream = typeof(PublicPhoneUploadPageController).Assembly.GetManifestResourceStream("NeoPrint.Api.PublicPages.phone-upload.js")
-                           ?? throw new InvalidOperationException("The phone upload script is not in the assembly.");
+        var path = Path.Combine(AppContext.BaseDirectory, "vendor", OpenCvFileName);
+        return System.IO.File.Exists(path) ? path : null;
+    });
+
+    private static string Resource(string name)
+    {
+        using var stream = typeof(PublicPhoneUploadPageController).Assembly.GetManifestResourceStream("NeoPrint.Api.PublicPages." + name)
+                           ?? throw new InvalidOperationException($"{name} is not in the assembly.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
-    });
+    }
 
     [HttpGet("/u/{token}")]
     public ContentResult Page(string token)
@@ -28,7 +44,12 @@ public sealed class PublicPhoneUploadPageController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
         Response.Headers["X-Frame-Options"] = "DENY";
-        return new ContentResult { ContentType = "text/html; charset=utf-8", Content = Shell };
+        // The camera for this page itself only, nothing else of the phone's.
+        Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
+        var shell = OpenCvPath.Value is null
+            ? Shell
+            : Shell.Replace("<body>", $"<body data-scan=\"/u/assets/{OpenCvFileName}\">", StringComparison.Ordinal);
+        return new ContentResult { ContentType = "text/html; charset=utf-8", Content = shell };
     }
 
     [HttpGet("/u/assets/phone-upload.js")]
@@ -36,6 +57,26 @@ public sealed class PublicPhoneUploadPageController : ControllerBase
     {
         Response.Headers.CacheControl = "no-cache";
         return new ContentResult { ContentType = "text/javascript; charset=utf-8", Content = Script.Value };
+    }
+
+    [HttpGet("/u/assets/phone-scan.js")]
+    public ContentResult ScanScriptFile()
+    {
+        Response.Headers.CacheControl = "no-cache";
+        return new ContentResult { ContentType = "text/javascript; charset=utf-8", Content = ScanScript.Value };
+    }
+
+    /// <summary>OpenCV.js, 10 MB: its name carries its version, so the phone keeps it.</summary>
+    [HttpGet("/u/assets/" + OpenCvFileName)]
+    public IActionResult OpenCv()
+    {
+        if (OpenCvPath.Value is not { } path)
+        {
+            return NotFound();
+        }
+
+        Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        return PhysicalFile(path, "text/javascript; charset=utf-8");
     }
 
     private static readonly string Shell = $$"""
@@ -81,6 +122,37 @@ public sealed class PublicPhoneUploadPageController : ControllerBase
         .primary:disabled { background: var(--neutral-200); color: var(--neutral-600); }
         .why { min-height: var(--font-small); margin: var(--space-4) 0 0; font-size: var(--font-small); color: var(--neutral-600); text-align: center; }
         input[type=file] { display: none; }
+        .adds { display: grid; gap: var(--space-8); }
+        .adds button[hidden] { display: none; }
+        /* The scan (T-505, §5.7): over the whole page, the camera on a dark ground. */
+        body.scanning { overflow: hidden; }
+        body.scanning main { visibility: hidden; }
+        .scan { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--neutral-900); color: var(--neutral-0); }
+        .scan__top { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-16); }
+        .scan__status { flex: 1; margin: 0; font-size: var(--font-small); font-weight: 600; }
+        .scan__status--success { color: var(--success-bg); }
+        .scan__status--warning { color: var(--warning-bg); }
+        .scan__status--danger { color: var(--danger-bg); }
+        .scan__close { flex: none; width: var(--touch); background: transparent; border: 0; color: var(--neutral-0); font-size: var(--font-h2); }
+        .scan__stage, .scan__edit-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+        .scan__video, .scan__outline, .scan__shot { position: absolute; inset: 0; width: 100%; height: 100%; }
+        .scan__video { object-fit: contain; }
+        .scan__bottom { padding: var(--space-8) var(--space-16) var(--space-16); }
+        .scan__thumbs { display: flex; gap: var(--space-8); overflow-x: auto; list-style: none; margin: 0 0 var(--space-8); padding: var(--space-8) 0 0; min-height: var(--touch); }
+        .scan__thumb { position: relative; flex: none; }
+        .scan__thumb img { display: block; height: var(--touch); border-radius: var(--radius-sm); border: var(--border) solid var(--neutral-600); }
+        .scan__thumb-remove { position: absolute; top: calc(var(--space-8) * -1); right: calc(var(--space-8) * -1); min-height: var(--space-24); width: var(--space-24); padding: 0; border: 0; border-radius: 50%; background: var(--neutral-800); color: var(--neutral-0); font-size: var(--font-caption); }
+        .scan__actions { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-12); }
+        .scan .secondary { width: auto; background: transparent; color: var(--neutral-0); border-color: var(--neutral-0); }
+        .scan__finish { grid-column: 1; }
+        .scan__finish:disabled { visibility: hidden; }
+        .scan__shoot { grid-column: 2; width: calc(var(--touch) * 1.5); height: calc(var(--touch) * 1.5); border-radius: 50%; border: var(--accent-line) solid var(--neutral-0); background: var(--brand-500); padding: 0; }
+        .scan__shoot:disabled { background: var(--neutral-600); }
+        .scan__edit { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--touch) + var(--space-16)); display: flex; flex-direction: column; background: var(--neutral-900); }
+        .scan__edit[hidden] { display: none; }
+        .scan__edit-bar { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); padding: var(--space-12) var(--space-16) var(--space-16); }
+        .scan__handle { position: absolute; width: var(--touch); height: var(--touch); min-height: 0; margin: calc(var(--touch) / -2) 0 0 calc(var(--touch) / -2); padding: 0; border-radius: 50%; border: var(--accent-line) solid var(--brand-500); background: transparent; touch-action: none; }
+        .scan__handle::after { content: ""; position: absolute; inset: calc(var(--touch) / 2 - var(--space-8)); border-radius: 50%; background: var(--neutral-0); }
         </style>
         </head>
         <body><main>
@@ -89,7 +161,10 @@ public sealed class PublicPhoneUploadPageController : ControllerBase
         <p id="loading" class="muted"></p>
         <section id="open" hidden>
           <p id="left" class="muted" aria-live="polite"></p>
-          <button id="add" type="button" class="secondary"><span aria-hidden="true">📄</span> <span id="add-label"></span></button>
+          <div class="adds">
+            <button id="add" type="button" class="secondary"><span aria-hidden="true">📄</span> <span id="add-label"></span></button>
+            <button id="scan" type="button" class="secondary" hidden><span aria-hidden="true">📷</span> <span id="scan-label"></span></button>
+          </div>
           <input id="file" type="file" multiple>
           <p id="limits" class="limits"></p>
           <ul id="files" aria-live="polite"></ul>
