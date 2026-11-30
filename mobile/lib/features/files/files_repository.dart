@@ -24,23 +24,15 @@ class FilesRepository {
     parse: (json) => FilePage.fromJson(json as Map<String, dynamic>),
   );
 
-  /// The file as it was uploaded, with its media type (T-429: "Cihaza yüklə").
-  Future<({Uint8List bytes, String mediaType})> content(String id) async {
-    var mediaType = 'application/octet-stream';
-    final bytes = await _api.send<Uint8List>(
-      method: 'GET',
-      path: 'api/files/$id/content',
-      responseType: ResponseType.bytes,
-      response: (reply) =>
-          mediaType = reply.headers.value('content-type') ?? mediaType,
-      parse: (data) => Uint8List.fromList(data as List<int>),
-    );
-    return (bytes: bytes, mediaType: mediaType);
-  }
-
-  /// The text of a plain text file as it is now (T-458): the newest edit,
-  /// or the upload when it was never edited.
-  Future<String> currentText(String id) async {
+  /// The file as it is now, with its media type and its format: the newest
+  /// saved version - an Office, text or page edit - or the upload when it
+  /// was never edited (T-458, T-519). `files/{id}/content` alone is always
+  /// the upload, so an edited file would come back as it was before.
+  ///
+  /// [extension] is the saved version's format (a page edit makes a PDF of
+  /// a document); null when the file was never edited.
+  Future<({Uint8List bytes, String mediaType, String? extension})>
+  currentContent(String id) async {
     final versions = await _api.send<List<dynamic>>(
       method: 'GET',
       path: 'api/files/$id/versions',
@@ -50,16 +42,27 @@ class FilesRepository {
         .cast<Map<String, dynamic>>()
         .where((version) => version['isCurrent'] == true)
         .firstOrNull;
+    var mediaType = 'application/octet-stream';
     final bytes = await _api.send<Uint8List>(
       method: 'GET',
       path: current == null
           ? 'api/files/$id/content'
           : 'api/files/$id/versions/${current['number']}/content',
       responseType: ResponseType.bytes,
+      response: (reply) =>
+          mediaType = reply.headers.value('content-type') ?? mediaType,
       parse: (data) => Uint8List.fromList(data as List<int>),
     );
-    return utf8.decode(bytes, allowMalformed: true);
+    return (
+      bytes: bytes,
+      mediaType: mediaType,
+      extension: current?['extension'] as String?,
+    );
   }
+
+  /// The text of a plain text file as it is now (T-458).
+  Future<String> currentText(String id) async =>
+      utf8.decode((await currentContent(id)).bytes, allowMalformed: true);
 
   /// Saves new text as a new version of the file (`POST files/{id}/edit`);
   /// the file is converted again, so its pages and price follow the edit.

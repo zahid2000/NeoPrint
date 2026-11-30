@@ -1201,7 +1201,7 @@ redaktə et" açılır), `documentType`, `physicalWidthMm`, `physicalHeightMm` (
 
 ### `GET /api/files/{id}/content`
 
-Faylın özü, deşifrə olunmuş. Range dəstəklənir.
+Faylın **ilk yüklənən** variantı, deşifrə olunmuş. Range dəstəklənir. Redaktədən sonra cari variant `GET /api/files/{id}/versions/{n}/content`-dədir (`isCurrent` olan versiya); mobil "Cihaza yüklə" və mətn redaktoru onu götürür (T-519).
 
 **Pre-signed link verilmir:** store-dakı baytlar şifrəlidir (link yararsız
 olardı) və link sahiblik yoxlamasını yan keçərdi.

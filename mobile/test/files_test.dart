@@ -268,6 +268,60 @@ void main() {
     });
 
     test(
+      'reads the newest saved version, not the upload, once edited (T-519)',
+      () async {
+        final (:repository, :adapter) = repositoryWith();
+        adapter.answer(
+          (_) => json(200, [
+            {'number': 2, 'extension': 'xlsx', 'isCurrent': true},
+            {'number': 1, 'extension': 'xlsx', 'isCurrent': false},
+          ]),
+        );
+        adapter.answer(
+          (_) => ResponseBody.fromBytes(
+            [1, 2],
+            200,
+            headers: {
+              Headers.contentTypeHeader: [
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              ],
+            },
+          ),
+        );
+
+        final content = await repository.currentContent('f1');
+
+        expect(
+          adapter.requests[1].uri.path,
+          '/api/files/f1/versions/2/content',
+        );
+        expect(content.bytes, [1, 2]);
+        expect(content.extension, 'xlsx');
+        expect(content.mediaType, contains('spreadsheetml'));
+      },
+    );
+
+    test('reads the upload when the file was never edited', () async {
+      final (:repository, :adapter) = repositoryWith();
+      adapter.answer((_) => json(200, []));
+      adapter.answer(
+        (_) => ResponseBody.fromBytes(
+          [7],
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/pdf'],
+          },
+        ),
+      );
+
+      final content = await repository.currentContent('f1');
+
+      expect(adapter.requests[1].uri.path, '/api/files/f1/content');
+      expect(content.extension, isNull);
+      expect(content.mediaType, 'application/pdf');
+    });
+
+    test(
       'asks for a page again with its tag, and keeps the copy on 304',
       () async {
         final (:repository, :adapter) = repositoryWith();

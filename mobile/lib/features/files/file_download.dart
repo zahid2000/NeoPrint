@@ -34,7 +34,19 @@ class FileSaver {
 
 final fileSaverProvider = Provider<FileSaver>((_) => const FileSaver());
 
-/// "Cihaza yüklə" (T-429): the file as uploaded, saved where the user
+/// The name to save [fileName] under once its current version is
+/// [extension]: "hesabat.docx" edited page by page is "hesabat.pdf".
+String savedFileName(String fileName, String? extension) {
+  if (extension == null || extension.isEmpty) {
+    return fileName;
+  }
+  final dot = fileName.lastIndexOf('.');
+  final stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+  return '$stem.$extension';
+}
+
+/// "Cihaza yüklə" (T-429): the file as it is now - with every edit saved
+/// in the Office, text or page editor (T-519) - saved where the user
 /// chooses. A spinner while it downloads; the outcome in a snackbar.
 Future<void> downloadFile(
   BuildContext context,
@@ -53,9 +65,9 @@ Future<void> downloadFile(
     ),
   );
 
-  ({Uint8List bytes, String mediaType})? content;
+  ({Uint8List bytes, String mediaType, String? extension})? content;
   try {
-    content = await ref.read(filesRepositoryProvider).content(file.id);
+    content = await ref.read(filesRepositoryProvider).currentContent(file.id);
   } on ApiException catch (error) {
     messenger.showSnackBar(
       SnackBar(
@@ -73,7 +85,7 @@ Future<void> downloadFile(
     final saved = await ref
         .read(fileSaverProvider)
         .save(
-          file.fileName,
+          savedFileName(file.fileName, content.extension),
           content.mediaType.split(';').first.trim(),
           content.bytes,
         );
