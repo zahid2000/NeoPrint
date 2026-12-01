@@ -120,17 +120,17 @@ describe('RefillDialogComponent', () => {
   it('does not take more from the warehouse than it holds', () => {
     const { dialog } = open({ code: 'KSK-0001', paper: trays, items: [item({ stock: 2 })], preferred: 'A4' });
 
-    dialog.quantity.set(3);
+    dialog.typedQuantity.set(3);
     expect(dialog.valid()).toBe(false);
 
-    dialog.quantity.set(2);
+    dialog.typedQuantity.set(2);
     expect(dialog.valid()).toBe(true);
   });
 
   it('hands back the refill and what was taken for it', () => {
     const { dialog, close } = open({ code: 'KSK-0001', paper: trays, items: [item()], preferred: 'A4' });
 
-    dialog.quantity.set(2);
+    dialog.typedQuantity.set(2);
     dialog.save();
 
     expect(close).toHaveBeenCalledWith({ paper: 'A4', mode: 'Full', sheets: 0, inventoryItemId: 'i-a4', quantity: 2 });
@@ -144,6 +144,67 @@ describe('RefillDialogComponent', () => {
     dialog.save();
 
     expect(close).toHaveBeenCalledWith({ paper: 'A4', mode: 'Add', sheets: 100 });
+  });
+
+  // T-520: the reams that leave the shelf follow from the sheets that went in,
+  // the same sum the server makes; an opened ream counts as whole.
+  it('takes the reams the sheets come to, in every mode', () => {
+    const { dialog, close } = open({ code: 'KSK-0001', paper: trays, items: [item()], preferred: 'A4' });
+
+    expect(dialog.added(), '"Tam doldur" of 120 / 500').toBe(380);
+    expect(dialog.quantity()).toBe(1);
+
+    dialog.mode.set('Add');
+    dialog.sheets.set(10);
+    expect(dialog.quantity(), 'ten sheets still open a ream').toBe(1);
+
+    const big = open({ code: 'KSK-0001', paper: { A4: { capacity: 2000, current: 0, counted: true } }, items: [item()] });
+    expect(big.dialog.added()).toBe(2000);
+    expect(big.dialog.quantity(), '2000 sheets are four reams').toBe(4);
+    big.dialog.mode.set('Exact');
+    big.dialog.sheets.set(501);
+    expect(big.dialog.quantity(), '501 sheets are two').toBe(2);
+
+    dialog.mode.set('Full');
+    dialog.save();
+    expect(close).toHaveBeenCalledWith({ paper: 'A4', mode: 'Full', sheets: 0, inventoryItemId: 'i-a4', quantity: 1 });
+  });
+
+  it('takes nothing from the shelf when the tray does not grow', () => {
+    const { dialog, close } = open({
+      code: 'KSK-0001',
+      paper: { A4: { capacity: 500, current: 500, counted: true } },
+      items: [item()],
+    });
+
+    expect(dialog.added()).toBe(0);
+    expect(dialog.quantity()).toBe(0);
+    expect(dialog.valid()).toBe(true);
+
+    dialog.save();
+    expect(close).toHaveBeenCalledWith({ paper: 'A4', mode: 'Full', sheets: 0 });
+  });
+
+  it('keeps the count the operator typed until they ask for the sum again', () => {
+    const { dialog } = open({ code: 'KSK-0001', paper: trays, items: [item()], preferred: 'A4' });
+
+    dialog.typedQuantity.set(2);
+    dialog.mode.set('Add');
+    dialog.sheets.set(10);
+    expect(dialog.quantity(), 'their two, not the sum').toBe(2);
+
+    dialog.typedQuantity.set(undefined);
+    expect(dialog.quantity()).toBe(1);
+
+    dialog.typedQuantity.set(3);
+    dialog.chooseItem('i-a4');
+    expect(dialog.quantity(), 'another item starts from the sum').toBe(1);
+  });
+
+  it('takes one of an item that does not say how many sheets it holds', () => {
+    const { dialog } = open({ code: 'KSK-0001', paper: trays, items: [item({ sheetsPerUnit: null })], preferred: 'A4' });
+
+    expect(dialog.quantity()).toBe(1);
   });
 
   it('offers no ream that is switched off or of another size', () => {

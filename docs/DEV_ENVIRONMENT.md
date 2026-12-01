@@ -1696,6 +1696,7 @@ node e2e/operations.mjs         # beş səhifə: incident canlı gəlir → Bax�
                                 # anbar məhsulu + hərəkət; kiosk qaydası yarat / sil; audit süzgəci; 390 px
 node e2e/operations.mjs ../docs/screenshots/step-7/t213   # ekran görüntüləri ilə
 node e2e/warehouse.mjs ../docs/screenshots/step-7b/t323    # T-323: vahid siyahıdan / söz, rəqəm rədd olunur, başlanğıc qalıq = alış,
+node e2e/warehouse-tour.mjs ../docs/screenshots/step-8/t520   # T-520: bütün anbar ekranları (admin + operator) şəkillə; doldurmada bağlama vərəqdən hesablanır, "Az qalıb" dərhal; öz kioskunu və məhsulunu yaradır, sonda silir
                                 # cədvəldə "20 bağlama" + "Az qalıb" izahı, en / ru, 390 px; yaratdığını sonda söndürür
 ```
 

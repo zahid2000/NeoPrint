@@ -157,6 +157,7 @@ public static class DependencyInjection
         services.AddScoped<Application.Supplies.IInventoryRepository, Supplies.InventoryRepository>();
         services.AddScoped<Application.Supplies.ISupplyUsageReader, Supplies.SupplyUsageReader>();
         services.AddScoped<Application.Supplies.ServiceTaskDesk>();
+        services.AddScoped<Application.Supplies.InventoryShelf>();
         services.AddScoped<Application.Supplies.SupplyOutlook>();
         services.AddScoped<Supplies.SupplyJobs>();
         services.AddScoped<Application.Analytics.IAnalyticsEventRepository, AnalyticsEventRepository>();

@@ -206,3 +206,18 @@
     min-height: var(--touch-target);
   }
 }
+
+// "Kağız doldur": what the tray comes to - the sheets the warehouse count follows from (T-520).
+.op-refill-result {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+
+  mat-icon {
+    flex-shrink: 0;
+    color: var(--brand-600);
+  }
+}

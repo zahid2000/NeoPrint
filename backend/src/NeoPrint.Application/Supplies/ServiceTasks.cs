@@ -105,7 +105,7 @@ public sealed class ServiceTaskHandlers :
     private readonly IAdminUserRepository _admins;
     private readonly IPermissionResolver _permissions;
     private readonly ISupplyEventRepository _supplies;
-    private readonly IInventoryRepository _inventory;
+    private readonly InventoryShelf _shelf;
     private readonly ServiceTaskDesk _desk;
     private readonly IncidentReporter _incidents;
     private readonly IKioskNotifier _kiosk;
@@ -121,7 +121,7 @@ public sealed class ServiceTaskHandlers :
         IAdminUserRepository admins,
         IPermissionResolver permissions,
         ISupplyEventRepository supplies,
-        IInventoryRepository inventory,
+        InventoryShelf shelf,
         ServiceTaskDesk desk,
         IncidentReporter incidents,
         IKioskNotifier kiosk,
@@ -136,7 +136,7 @@ public sealed class ServiceTaskHandlers :
         _admins = admins;
         _permissions = permissions;
         _supplies = supplies;
-        _inventory = inventory;
+        _shelf = shelf;
         _desk = desk;
         _incidents = incidents;
         _kiosk = kiosk;
@@ -437,16 +437,13 @@ public sealed class ServiceTaskHandlers :
 
         if (request.InventoryItemId is { } itemId)
         {
-            var item = await _inventory.FindByIdAsync(itemId, cancellationToken).ConfigureAwait(false)
-                       ?? throw new NotFoundException("inventoryItem");
-            var used = item.Move(
-                InventoryMovementType.UsedAtKiosk, request.Quantity ?? 1, request.AdminUserId, now, kiosk.Id, task.Id, completion.Note);
+            // A refill without a count takes what the sheets come to (T-520).
+            var used = await _shelf
+                .UseAtKioskAsync(itemId, request.Quantity, completion.SheetsAdded, request.AdminUserId, kiosk.Id, task.Id, completion.Note, cancellationToken)
+                .ConfigureAwait(false);
 
-            await _inventory.UpdateAsync(item, cancellationToken).ConfigureAwait(false);
-            await _inventory.AddMovementAsync(used, cancellationToken).ConfigureAwait(false);
-
-            completion.InventoryItemId = item.Id;
-            completion.Quantity = request.Quantity ?? 1;
+            completion.InventoryItemId = used is null ? null : itemId;
+            completion.Quantity = used is null ? null : -used.Quantity;
         }
         else if (request.Quantity is not null)
         {

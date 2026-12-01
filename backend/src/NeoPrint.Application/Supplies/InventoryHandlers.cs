@@ -4,9 +4,7 @@ using NeoPrint.Application.Abstractions;
 using NeoPrint.Application.Admin;
 using NeoPrint.Application.Behaviors;
 using NeoPrint.Application.Localization;
-using NeoPrint.Application.Refunds;
 using NeoPrint.Domain.Common;
-using NeoPrint.Domain.Incidents;
 using NeoPrint.Domain.Supplies;
 
 namespace NeoPrint.Application.Supplies;
@@ -66,7 +64,7 @@ public sealed class InventoryHandlers :
     private readonly IInventoryRepository _inventory;
     private readonly IKioskRepository _kiosks;
     private readonly IPermissionResolver _permissions;
-    private readonly IncidentReporter _incidents;
+    private readonly InventoryShelf _shelf;
     private readonly IAuditWriter _audit;
     private readonly IClock _clock;
 
@@ -74,19 +72,19 @@ public sealed class InventoryHandlers :
         IInventoryRepository inventory,
         IKioskRepository kiosks,
         IPermissionResolver permissions,
-        IncidentReporter incidents,
+        InventoryShelf shelf,
         IAuditWriter audit,
         IClock clock)
     {
         _inventory = inventory;
         _kiosks = kiosks;
         _permissions = permissions;
-        _incidents = incidents;
+        _shelf = shelf;
         _audit = audit;
         _clock = clock;
     }
 
-    public static string LowStockKey(Guid itemId) => $"inventory-low:{itemId:N}";
+    public static string LowStockKey(Guid itemId) => InventoryShelf.LowStockKey(itemId);
 
     /// <summary>The note of the purchase an item is made with: a code the panel writes out (T-323).</summary>
     public const string InitialStockNote = "inventory.initialStock";
@@ -303,40 +301,8 @@ public sealed class InventoryHandlers :
         return low;
     }
 
-    /// <summary>
-    /// The incident of an item below its minimum: opened once while it lasts
-    /// (the panel shows it, and it is e-mailed like any High incident), closed
-    /// by the system when the count is back.
-    /// </summary>
-    /// <returns>Whether the item is low.</returns>
-    public async Task<bool> TellAsync(InventoryItem item, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-
-        if (!item.IsLow)
-        {
-            await _incidents
-                .ResolveAsync(LowStockKey(item.Id), new UserMessage("incidents.resolution.inventoryRestocked"), cancellationToken)
-                .ConfigureAwait(false);
-
-            return false;
-        }
-
-        await _incidents
-            .RaiseAsync(
-                IncidentType.Other,
-                IncidentSeverity.High,
-                UserMessage.Of(
-                    "incidents.inventory.low", ("item", item.Name), ("sku", item.Sku), ("stock", item.Stock), ("min", item.MinStock), ("unit", InventoryUnitNames.Normalize(item.Unit))),
-                LowStockKey(item.Id),
-                cancellationToken,
-                kioskId: null,
-                nameof(InventoryItem),
-                item.Id)
-            .ConfigureAwait(false);
-
-        return true;
-    }
+    /// <inheritdoc cref="InventoryShelf.TellAsync" />
+    public Task<bool> TellAsync(InventoryItem item, CancellationToken cancellationToken) => _shelf.TellAsync(item, cancellationToken);
 
     /// <summary>Writes a request onto an item and checks what came of it; reads nothing, so the validator asks the same first.</summary>
     /// <exception cref="DomainException">A field is missing or cannot be.</exception>

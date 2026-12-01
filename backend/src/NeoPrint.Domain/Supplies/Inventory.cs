@@ -154,6 +154,18 @@ public sealed class InventoryItem : Entity
         };
     }
 
+    /// <summary>
+    /// How many units a refill of so many sheets takes off the shelf (T-520):
+    /// a ream that was opened is gone from the warehouse, so 120 sheets of a
+    /// 500-sheet ream is one ream, and 600 are two. Nothing for a tray that did
+    /// not grow.
+    /// </summary>
+    /// <returns>The units, or null when the item does not say how many sheets one holds.</returns>
+    public decimal? UnitsFor(int sheets)
+        => SheetsPerUnit is > 0 and var perUnit
+            ? sheets <= 0 ? 0 : (sheets + perUnit - 1) / perUnit
+            : null;
+
     /// <summary>The minimum was changed: the item may be low now, or no longer.</summary>
     public void NoteMinimum(DateTime now) => LowSince = IsLow ? LowSince ?? now : null;
 

@@ -654,6 +654,7 @@ public sealed class SupplyFlowTests
         (await OverdueAsync(taskId)).Should().ContainSingle();
 
         // Started: the incident is over.
+        (await operatorClient.PostAsync($"/api/admin/service-tasks/{taskId}/accept", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await operatorClient.PostAsync($"/api/admin/service-tasks/{taskId}/start", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await OverdueAsync(taskId)).Should().ContainSingle().Which.Open.Should().BeFalse();
     }
@@ -855,6 +856,50 @@ public sealed class SupplyFlowTests
         // Paper is filled, not replaced.
         (await SendAsync(operatorClient, HttpMethod.Post, $"/api/admin/kiosks/{kiosk.KioskId}/supplies/replaced", new { resource = "PaperA4" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [DockerFact]
+    public async Task A_refill_without_a_count_takes_the_reams_its_sheets_come_to_and_a_shelf_under_its_minimum_says_so_at_once()
+    {
+        if (Skip) { return; }
+
+        // T-520: the reams that leave the warehouse follow from the sheets that went in.
+        using var admin = await TestKiosks.SuperAdminAsync(_fixture);
+        using var kiosk = await ReadyKioskAsync(_fixture, "refill-reams");
+        var (_, operatorClient) = await OperatorAsync(KioskScope.Only(kiosk.KioskId));
+        using var _client = operatorClient;
+        var reams = await ItemAsync(admin, InventoryItemType.PaperA4Ream, stock: 5, minStock: 4, sheetsPerUnit: 500);
+        var paper = $"/api/admin/kiosks/{kiosk.KioskId}/paper/refill";
+
+        // 120 sheets in the tray, "Tam doldur" of a 500 tray: 380 sheets - one ream opened.
+        (await RefillAsync(admin, kiosk.KioskId, "Exact", 120)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(admin, HttpMethod.Post, paper, new { paper = "A4", mode = "Full", sheets = 0, inventoryItemId = reams }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StockAsync(admin, reams)).Should().Be(4);
+        (await LowStockAsync(reams)).Should().NotContain(incident => incident.Open, "four is not below the minimum of four");
+
+        // A full tray filled again grows by nothing: nothing leaves the shelf.
+        (await SendAsync(admin, HttpMethod.Post, paper, new { paper = "A4", mode = "Full", sheets = 0, inventoryItemId = reams }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StockAsync(admin, reams)).Should().Be(4);
+
+        // A task finished with a refill and no count: the same sum. 499 of 500 is one sheet - still a ream opened,
+        // and the shelf falls under its minimum: the incident is open without waiting for the hourly sweep.
+        (await RefillAsync(admin, kiosk.KioskId, "Exact", 499)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var task = await CreateTaskAsync(admin, kiosk.KioskId, "RefillPaper");
+        var taskId = task.GetProperty("id").GetGuid();
+        (await operatorClient.PostAsync($"/api/admin/service-tasks/{taskId}/start", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var done = await CompleteAsync(operatorClient, taskId, new { refillMode = "Full", inventoryItemId = reams });
+        done.StatusCode.Should().Be(HttpStatusCode.OK, await done.Content.ReadAsStringAsync());
+        (await done.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("completion").GetProperty("quantity").GetDecimal().Should().Be(1);
+        (await StockAsync(admin, reams)).Should().Be(3);
+        (await LowStockAsync(reams)).Should().ContainSingle(incident => incident.Open, "three is below four - at once, not at the hourly sweep");
+
+        // The count the operator says wins over the sum: 200 sheets would be one ream, they took two.
+        (await RefillAsync(admin, kiosk.KioskId, "Exact", 0)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await SendAsync(admin, HttpMethod.Post, paper, new { paper = "A4", mode = "Add", sheets = 200, inventoryItemId = reams, quantity = 2 }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await StockAsync(admin, reams)).Should().Be(1, "the operator said two");
     }
 
     [DockerFact]

@@ -320,6 +320,29 @@ public sealed class SupplyModuleTests
         item.Invoking(i => i.EnsureValid()).Should().Throw<DomainException>().Which.Text.Key.Should().Be("inventory.unitInvalid");
     }
 
+    [Theory]
+    [InlineData(380, 1)]
+    [InlineData(1, 1)]
+    [InlineData(500, 1)]
+    [InlineData(501, 2)]
+    [InlineData(1200, 3)]
+    [InlineData(0, 0)]
+    [InlineData(-40, 0)]
+    public void A_refill_takes_the_reams_its_sheets_open(int sheets, int reams)
+    {
+        // T-520: an opened ream has left the shelf; a tray that did not grow takes nothing.
+        Reams().UnitsFor(sheets).Should().Be(reams);
+    }
+
+    [Fact]
+    public void An_item_that_does_not_say_its_sheets_has_no_sum_of_reams()
+    {
+        var item = Reams();
+        item.SheetsPerUnit = null;
+
+        item.UnitsFor(380).Should().BeNull();
+    }
+
     [Fact]
     public void The_count_moves_only_through_a_movement_and_each_says_what_was_left()
     {

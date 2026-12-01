@@ -137,7 +137,7 @@ public sealed class KioskSupplyHandlers :
     private readonly IKioskNotifier _kiosk;
     private readonly Supplies.SupplyOutlook _outlook;
     private readonly Supplies.ISupplyAlertRepository _alerts;
-    private readonly Supplies.IInventoryRepository _inventory;
+    private readonly Supplies.InventoryShelf _shelf;
     private readonly IAuditWriter _audit;
     private readonly IClock _clock;
 
@@ -148,11 +148,11 @@ public sealed class KioskSupplyHandlers :
         IKioskNotifier kiosk,
         Supplies.SupplyOutlook outlook,
         Supplies.ISupplyAlertRepository alerts,
-        Supplies.IInventoryRepository inventory,
+        Supplies.InventoryShelf shelf,
         IAuditWriter audit,
         IClock clock)
     {
-        _inventory = inventory;
+        _shelf = shelf;
         _permissions = permissions;
         _kiosks = kiosks;
         _supplies = supplies;
@@ -173,7 +173,7 @@ public sealed class KioskSupplyHandlers :
 
         await _kiosks.UpdateAsync(kiosk, cancellationToken).ConfigureAwait(false);
         await _supplies.AddAsync(movement, cancellationToken).ConfigureAwait(false);
-        await UseFromWarehouseAsync(request.InventoryItemId, request.Quantity, request.AdminUserId, kiosk.Id, note: null, cancellationToken).ConfigureAwait(false);
+        await UseFromWarehouseAsync(request.InventoryItemId, request.Quantity, movement.Delta, request.AdminUserId, kiosk.Id, note: null, cancellationToken).ConfigureAwait(false);
 
         await _audit.WriteAsync(
                 new AuditEntry(
@@ -218,7 +218,7 @@ public sealed class KioskSupplyHandlers :
                 cancellationToken)
             .ConfigureAwait(false);
 
-        await UseFromWarehouseAsync(request.InventoryItemId, request.Quantity, request.AdminUserId, kiosk.Id, note, cancellationToken).ConfigureAwait(false);
+        await UseFromWarehouseAsync(request.InventoryItemId, request.Quantity, sheetsAdded: null, request.AdminUserId, kiosk.Id, note, cancellationToken).ConfigureAwait(false);
 
         await _audit
             .WriteAsync(
@@ -235,18 +235,12 @@ public sealed class KioskSupplyHandlers :
     /// nought, and written down with the kiosk it went to.
     /// </summary>
     private async Task UseFromWarehouseAsync(
-        Guid? itemId, decimal? quantity, Guid adminUserId, Guid kioskId, string? note, CancellationToken cancellationToken)
+        Guid? itemId, decimal? quantity, int? sheetsAdded, Guid adminUserId, Guid kioskId, string? note, CancellationToken cancellationToken)
     {
-        if (itemId is not { } id)
+        if (itemId is { } id)
         {
-            return;
+            await _shelf.UseAtKioskAsync(id, quantity, sheetsAdded, adminUserId, kioskId, taskId: null, note, cancellationToken).ConfigureAwait(false);
         }
-
-        var item = await _inventory.FindByIdAsync(id, cancellationToken).ConfigureAwait(false) ?? throw new NotFoundException("inventoryItem");
-        var used = item.Move(Domain.Supplies.InventoryMovementType.UsedAtKiosk, quantity ?? 1, adminUserId, _clock.UtcNow, kioskId, taskId: null, note);
-
-        await _inventory.UpdateAsync(item, cancellationToken).ConfigureAwait(false);
-        await _inventory.AddMovementAsync(used, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc cref="GetKioskSuppliesQuery" />

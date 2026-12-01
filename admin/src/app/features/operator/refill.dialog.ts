@@ -96,12 +96,24 @@ export interface RefillDialogData {
           <mat-icon aria-hidden="true">error</mat-icon>
           {{ 'operator.refill.invalid' | translate: { capacity: tray().capacity, current: tray().current } }}
         </p>
+      } @else if (sheetsValid()) {
+        <!-- What the tray comes to, in every mode: the sheets the warehouse count follows from (T-520). -->
+        <p class="op-refill-result" data-refill-result>
+          <mat-icon aria-hidden="true">post_add</mat-icon>
+          <span>
+            @if (added() > 0) {
+              {{ 'operator.refill.result' | translate: { added: added(), before: tray().current, after: after() } }}
+            } @else {
+              {{ 'operator.refill.resultNone' | translate: { before: tray().current, after: after() } }}
+            }
+          </span>
+        </p>
       }
 
       @if (choices().length > 0) {
         <mat-form-field subscriptSizing="dynamic">
           <mat-label>{{ 'operator.refill.item' | translate }}</mat-label>
-          <mat-select [ngModel]="itemId()" (ngModelChange)="itemId.set($event)">
+          <mat-select [ngModel]="itemId()" (ngModelChange)="chooseItem($event)">
             <mat-option [value]="null">{{ 'operator.refill.itemNone' | translate }}</mat-option>
             @for (item of choices(); track item.id) {
               <mat-option [value]="item.id">{{ item.name }}</mat-option>
@@ -116,24 +128,46 @@ export interface RefillDialogData {
         </mat-form-field>
 
         @if (item(); as chosen) {
-          <mat-form-field>
-            <mat-label>{{ 'operator.refill.quantity' | translate: { unit: (chosen.unit | inventoryUnit) } }}</mat-label>
-            <input
-              matInput
-              type="number"
-              inputmode="decimal"
-              min="1"
-              [max]="chosen.stock"
-              [ngModel]="quantity()"
-              (ngModelChange)="quantity.set($event)"
-            />
-          </mat-form-field>
+          @if (quantity() === 0) {
+            <!-- Nothing went into the tray: nothing leaves the shelf (T-520). -->
+            <p class="neo-caption" data-quantity-none>{{ 'operator.refill.quantityNone' | translate }}</p>
+          } @else {
+            <mat-form-field subscriptSizing="dynamic">
+              <mat-label>{{ 'operator.refill.quantity' | translate: { unit: (chosen.unit | inventoryUnit) } }}</mat-label>
+              <input
+                matInput
+                data-field="quantity"
+                type="number"
+                inputmode="decimal"
+                min="1"
+                [max]="chosen.stock"
+                [ngModel]="quantity()"
+                (ngModelChange)="typedQuantity.set($event)"
+              />
+              <!-- How the count follows from the sheets: an opened ream has left the shelf. -->
+              @if (chosen.sheetsPerUnit && added() > 0) {
+                <mat-hint data-quantity-hint>
+                  {{
+                    'operator.refill.quantityHint'
+                      | translate
+                        : { sheets: added(), count: suggested(), unit: (chosen.unit | inventoryUnit), perUnit: chosen.sheetsPerUnit }
+                  }}
+                </mat-hint>
+              }
+            </mat-form-field>
 
-          @if (!quantityValid()) {
-            <p class="neo-field-error" role="alert">
-              <mat-icon aria-hidden="true">error</mat-icon>
-              {{ 'operator.inventory.tooMany' | translate: { stock: chosen.stock, unit: (chosen.unit | inventoryUnit) } }}
-            </p>
+            @if (typedQuantity() !== undefined && chosen.sheetsPerUnit && suggested() !== quantity()) {
+              <button mat-button type="button" data-recalculate (click)="typedQuantity.set(undefined)">
+                {{ 'operator.refill.recalculate' | translate: { count: suggested(), unit: (chosen.unit | inventoryUnit) } }}
+              </button>
+            }
+
+            @if (!quantityValid()) {
+              <p class="neo-field-error" role="alert">
+                <mat-icon aria-hidden="true">error</mat-icon>
+                {{ 'operator.inventory.tooMany' | translate: { stock: chosen.stock, unit: (chosen.unit | inventoryUnit) } }}
+              </p>
+            }
           }
         }
       }
@@ -199,15 +233,46 @@ export class RefillDialogComponent {
 
   /** A ream of this size by default, when there is one on the shelf. */
   readonly itemId = signal<string | null>(this.defaultItem());
-  readonly quantity = signal<number | null>(1);
 
   readonly item = computed(() => this.choices().find((candidate) => candidate.id === this.itemId()) ?? null);
+
+  /** What the tray will hold once this is recorded. */
+  readonly after = computed(() => {
+    const tray = this.tray();
+    const sheets = Number(this.sheets() ?? 0);
+
+    return this.mode() === 'Full' ? tray.capacity : this.mode() === 'Add' ? tray.current + sheets : sheets;
+  });
+
+  /** The sheets the tray grows by - what came off the shelf; nothing for a count that found fewer. */
+  readonly added = computed(() => Math.max(0, this.after() - this.tray().current));
+
+  /**
+   * The units these sheets take off the shelf (T-520): an opened ream has left
+   * the warehouse, so 380 sheets of a 500-sheet ream are one ream and 501 are
+   * two - the server sums it the same way. One for an item that does not say
+   * how many sheets it holds.
+   */
+  readonly suggested = computed(() => {
+    const perUnit = this.item()?.sheetsPerUnit;
+
+    return perUnit && perUnit > 0 ? Math.ceil(this.added() / perUnit) : 1;
+  });
+
+  /** What the operator typed over the sum; undefined while they have not. */
+  readonly typedQuantity = signal<number | null | undefined>(undefined);
+
+  readonly quantity = computed(() => {
+    const typed = this.typedQuantity();
+
+    return typed === undefined ? this.suggested() : typed;
+  });
 
   readonly quantityValid = computed(() => {
     const item = this.item();
     const quantity = this.quantity();
 
-    return !item || (quantity !== null && quantity > 0 && quantity <= item.stock);
+    return !item || quantity === 0 || (quantity !== null && quantity > 0 && quantity <= item.stock);
   });
 
   readonly valid = computed(() => this.sheetsValid() && this.quantityValid());
@@ -216,6 +281,12 @@ export class RefillDialogComponent {
     this.paper.set(size);
     this.itemId.set(this.defaultItem());
     this.sheets.set(null);
+    this.typedQuantity.set(undefined);
+  }
+
+  chooseItem(id: string | null): void {
+    this.itemId.set(id);
+    this.typedQuantity.set(undefined);
   }
 
   save(): void {
@@ -223,13 +294,15 @@ export class RefillDialogComponent {
       return;
     }
 
-    const item = this.item();
+    // Nothing went into the tray: nothing leaves the shelf.
+    const quantity = this.quantity();
+    const item = quantity ? this.item() : null;
 
     this.ref.close({
       paper: this.paper(),
       mode: this.mode(),
       sheets: this.mode() === 'Full' ? 0 : (this.sheets() ?? 0),
-      ...(item ? { inventoryItemId: item.id, quantity: this.quantity() ?? 1 } : {}),
+      ...(item ? { inventoryItemId: item.id, quantity } : {}),
     });
   }
 
