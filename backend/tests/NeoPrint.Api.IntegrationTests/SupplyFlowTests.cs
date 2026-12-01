@@ -654,7 +654,6 @@ public sealed class SupplyFlowTests
         (await OverdueAsync(taskId)).Should().ContainSingle();
 
         // Started: the incident is over.
-        (await operatorClient.PostAsync($"/api/admin/service-tasks/{taskId}/accept", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await operatorClient.PostAsync($"/api/admin/service-tasks/{taskId}/start", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await OverdueAsync(taskId)).Should().ContainSingle().Which.Open.Should().BeFalse();
     }
@@ -866,7 +865,7 @@ public sealed class SupplyFlowTests
         // T-520: the reams that leave the warehouse follow from the sheets that went in.
         using var admin = await TestKiosks.SuperAdminAsync(_fixture);
         using var kiosk = await ReadyKioskAsync(_fixture, "refill-reams");
-        var (_, operatorClient) = await OperatorAsync(KioskScope.Only(kiosk.KioskId));
+        var (operatorAccount, operatorClient) = await OperatorAsync(KioskScope.Only(kiosk.KioskId));
         using var _client = operatorClient;
         var reams = await ItemAsync(admin, InventoryItemType.PaperA4Ream, stock: 5, minStock: 4, sheetsPerUnit: 500);
         var paper = $"/api/admin/kiosks/{kiosk.KioskId}/paper/refill";
@@ -888,6 +887,10 @@ public sealed class SupplyFlowTests
         (await RefillAsync(admin, kiosk.KioskId, "Exact", 499)).StatusCode.Should().Be(HttpStatusCode.OK);
         var task = await CreateTaskAsync(admin, kiosk.KioskId, "RefillPaper");
         var taskId = task.GetProperty("id").GetGuid();
+
+        // Handed to this test's operator: the automatic choice may fall on another test's operator running alongside.
+        (await SendAsync(admin, HttpMethod.Post, $"/api/admin/service-tasks/{taskId}/assign", new { assignTo = operatorAccount.Id }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
         (await operatorClient.PostAsync($"/api/admin/service-tasks/{taskId}/start", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         var done = await CompleteAsync(operatorClient, taskId, new { refillMode = "Full", inventoryItemId = reams });
         done.StatusCode.Should().Be(HttpStatusCode.OK, await done.Content.ReadAsStringAsync());
