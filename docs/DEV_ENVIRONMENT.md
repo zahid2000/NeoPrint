@@ -1702,6 +1702,28 @@ node e2e/warehouse-tour.mjs ../docs/screenshots/step-8/t520   # T-520: bütün a
 
 Hər iki skript öz kioskunu və anbar məhsulunu yaradır və sonda hamısını silir (T-266).
 
+**Bütün səhifələrin ekran şəkilləri (T-521)** — web, mobil və kiosk ayrı qovluqlarda. Şəkillərdə stack-dəki real
+məlumat (email, host adı) görünür: qovluğu **repo-dan kənarda** saxlayın (repo public-dir). Heç biri stack-də heç nə
+dəyişmir.
+
+```bash
+D=~/NeoPrint-ekranlar/$(date +%F)
+
+# Web: admin paneli (1440 px; giriş, menyunun hər səhifəsi, kiosk detalı + hər tab, sifariş / ödəniş / müştəri detalı)
+#      və operator paneli (390 px) → $D/web/admin, $D/web/operator; ~6 dəqiqə (5 san / səhifə — API limiti)
+cd admin && node e2e/screens.mjs "$D/web" && cd ..        # --lang=en | ru
+
+# Mobil: tətbiqin web build-i 390 × 844-də, dev-user ilə; hər route (#/...) — giriş, PIN qurma, hamısı → $D/mobile
+cd mobile && flutter build web --dart-define=NEOPRINT_API_URL=http://localhost:5080/ && cd ..
+cd admin && node e2e/mobile-screens.mjs "$D/mobile" && cd ..
+#   brauzerdə olmayanlar: kamera, sənəd skaneri, fayl seçici, QR ilə açılan kiosk sessiyası; fake məlumatla
+#   widget şəkilləri (ödəniş, çap gedişatı, növbə):
+cd mobile && flutter test test/screens --dart-define=SCREENS=true && mkdir -p "$D/mobile/widget-test" && cp build/screens/*.png "$D/mobile/widget-test/" && cd ..
+
+# Kiosk: 44 ekran × az / en / ru, 1920×1080 və 1280×1024 (fake məlumatla, stack lazım deyil)
+NEOPRINT_SCREENS_DIR="$(cygpath -w "$D/kiosk")" dotnet test desktop/tests/NeoPrint.Kiosk.ScreenTests
+```
+
 ## 7x. v0.7.1 — sorğu limiti, test hesabları, kiosk əhatəsi, qruplu menyu (T-299…T-306)
 
 - **Konteynerləri yenidən qurun:** `docker compose up -d --build api admin`. `docker-compose.yml`-də API-yə
